@@ -74,6 +74,13 @@ describe('evaluateEligibility', () => {
     });
   });
 
+  it.each([true, false])('reports likes visible %s as a signal that never blocks', (visible) => {
+    const report = evaluateEligibility({ ...good, likesVisible: visible }, now, config);
+
+    expect(report.eligible).toBe(true);
+    expect(report.signals).toMatchObject({ likesPublic: visible });
+  });
+
   it('is not eligible when one rule fails and keeps every result', () => {
     const report = evaluateEligibility({ ...good, isPrivate: true }, now, config);
     expect(report.eligible).toBe(false);

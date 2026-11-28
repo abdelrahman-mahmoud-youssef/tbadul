@@ -45,6 +45,7 @@ export type EligibilityRule = (
 export interface EligibilitySignals {
   readonly accountCreatedAt?: number;
   readonly avatarUrl?: string;
+  readonly likesPublic?: boolean;
 }
 
 export interface EligibilityReport {
@@ -97,6 +98,7 @@ export const recentActivity: EligibilityRule = (facts, now, config) => {
 const signalsOf = (facts: ProfileFacts): EligibilitySignals => ({
   ...(facts.createdAt !== undefined && { accountCreatedAt: facts.createdAt }),
   ...(facts.avatarUrl !== undefined && { avatarUrl: facts.avatarUrl }),
+  ...(facts.likesVisible !== undefined && { likesPublic: facts.likesVisible }),
 });
 
 export const eligibilityRules: readonly EligibilityRule[] = [
