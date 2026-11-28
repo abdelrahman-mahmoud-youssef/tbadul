@@ -31,7 +31,7 @@ export type FollowsHandler = (check: FollowsAsk, context: CallContext) => Promis
 
 type LikedReply = Answer<'liked'> | LikedAnswer;
 
-export type LikedHandler = (check: LikedAsk, context: CallContext) => Promise<LikedReply>;
+type LikedHandler = (check: LikedAsk, context: CallContext) => Promise<LikedReply>;
 
 export interface FakeAnswers {
   readonly profile?: Answer<'profile'> | CheckHandler<'profile'>;
