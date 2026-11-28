@@ -55,6 +55,58 @@ export type UnavailableOutcome = z.infer<typeof unavailableOutcome>;
 export const userRole = z.enum(['user', 'admin']);
 export type UserRole = z.infer<typeof userRole>;
 
+export const campaignState = z.enum([
+  'draft',
+  'active',
+  'paused',
+  'cancelling',
+  'cancelled',
+  'completed',
+  'suspended',
+]);
+export type CampaignState = z.infer<typeof campaignState>;
+
+export const targetKind = z.enum(['follow', 'like', 'comment']);
+export type TargetKind = z.infer<typeof targetKind>;
+
+export const reservationState = z.enum([
+  'reserved',
+  'held',
+  'released',
+  'reversed',
+  'expired',
+  'cancelled',
+]);
+export type ReservationState = z.infer<typeof reservationState>;
+
+export const holdState = z.enum(['holding', 'released', 'reversed']);
+export type HoldState = z.infer<typeof holdState>;
+
+export const reversalReason = z.enum([
+  'unfollowed',
+  'unliked',
+  'comment_removed',
+  'account_gone',
+  'advertiser_rejected',
+  'unverifiable',
+  'admin',
+]);
+export type ReversalReason = z.infer<typeof reversalReason>;
+
+export const resolutionReason = z.enum(['verified', 'unverified_cap', ...reversalReason.options]);
+export type ResolutionReason = z.infer<typeof resolutionReason>;
+
+export const strikeReason = z.enum([
+  'unfollowed_after_hold',
+  'unliked_after_hold',
+  'comment_removed_after_hold',
+  'admin',
+]);
+export type StrikeReason = z.infer<typeof strikeReason>;
+
+export const costUnit = z.enum(['request', 'units', 'usd']);
+export type CostUnit = z.infer<typeof costUnit>;
+
 export const sourceName = z.enum(['scraper', 'lamatok', 'ensemble', 'scraptik', 'tokapi']);
 export type SourceName = z.infer<typeof sourceName>;
 
