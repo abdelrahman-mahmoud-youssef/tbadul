@@ -15,6 +15,17 @@ const order = z
 
 const positiveInt = z.coerce.number().int().positive();
 
+const share = z.coerce.number().min(0).lt(1);
+
+const rate = z.coerce.number().min(0).max(1);
+
+const minorAmount = z.coerce.bigint().positive();
+
+const flag = z
+  .enum(['true', 'false'])
+  .default('false')
+  .transform((value) => value === 'true');
+
 export const envSchema = z.object({
   API_PORT: z.coerce.number().int().min(1).max(65_535).default(4000),
   API_HOST: z.string().min(1).default('127.0.0.1'),
@@ -56,6 +67,43 @@ export const envSchema = z.object({
   AUTH_ATTEMPTS_PER_MINUTE: positiveInt.default(10),
   RATE_LIMIT_MAX: positiveInt.default(10),
   RATE_LIMIT_WINDOW_MS: positiveInt.default(60_000),
+  EXCHANGE_ENABLED: flag,
+  HOLD_PERIOD_HOURS: positiveInt.default(168),
+  RESERVATION_TTL_MINUTES: positiveInt.default(15),
+  MAX_OPEN_RESERVATIONS_PER_USER: positiveInt.default(5),
+  DAILY_TASK_CAP_PER_ACCOUNT: positiveInt.default(50),
+  REVERSAL_THROTTLE_RATE: rate.default(0.3),
+  REVERSAL_THROTTLE_MIN_SAMPLE: positiveInt.default(10),
+  RECHECKS_PER_HOLD: positiveInt.default(2),
+  RECHECK_MIN_GAP_HOURS: positiveInt.default(12),
+  RECHECK_BATCH_WINDOW_HOURS: positiveInt.default(6),
+  RECHECK_SPREAD_MINUTES: positiveInt.default(240),
+  RECHECK_BUDGET_SHARE: share.default(0.5),
+  RECHECK_MAX_PAGES: positiveInt.default(10),
+  MAX_HOLD_EXTENSION_DAYS: positiveInt.default(14),
+  EXTENSION_STEP_HOURS: positiveInt.default(24),
+  OUTAGE_RELEASE_POLICY: z.enum(['release', 'hold']).default('release'),
+  REWARD_MIN_MINOR_FOLLOW: minorAmount.default(50n),
+  REWARD_MIN_MINOR_LIKE: minorAmount.default(25n),
+  REWARD_MIN_MINOR_COMMENT: minorAmount.default(100n),
+  FEE_RATE_BPS: z.coerce.number().int().min(0).max(10_000).default(2000),
+  FEE_MIN_MINOR: minorAmount.default(100n),
+  STRIKE_FREEZE_THRESHOLD: positiveInt.default(3),
+  STRIKE_WINDOW_DAYS: positiveInt.default(30),
+  SPOT_CHECK_RATE: rate.default(0.05),
+  SPOT_CHECK_WINDOW_DAYS: positiveInt.default(30),
+  ADVERTISER_REJECT_SHARE: rate.default(0.2),
+  QUEUE_LOCAL_CONCURRENCY: positiveInt.default(2),
+  WITHDRAWAL_MIN_MINOR: minorAmount.default(5000n),
+  WITHDRAWAL_FIRST_DELAY_HOURS: positiveInt.default(24),
+  PAYMOB_SECRET_KEY: z.string().optional(),
+  PAYMOB_PUBLIC_KEY: z.string().optional(),
+  PAYMOB_HMAC_SECRET: z.string().optional(),
+  PAYMOB_INTEGRATION_ID: z.string().optional(),
+  PAYOUTS_CLIENT_ID: z.string().optional(),
+  PAYOUTS_CLIENT_SECRET: z.string().optional(),
+  PAYOUTS_USERNAME: z.string().optional(),
+  PAYOUTS_PASSWORD: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

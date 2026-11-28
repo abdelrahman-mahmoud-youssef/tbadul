@@ -31,6 +31,7 @@ import {
   type SourceOrders,
 } from '@engagement-exchange/verification';
 import { createAuth, type Auth } from '../auth/auth.ts';
+import { composeExchange, type ExchangeApi } from './compose-exchange.ts';
 import type { Env } from './config.ts';
 
 export type Warn = (fields: Record<string, unknown>, message: string) => void;
@@ -48,6 +49,7 @@ export interface Api {
   readonly verificationAccounts: VerificationAccounts;
   readonly fallbacks: FallbackCounter;
   readonly sources: SourcePlan;
+  readonly exchange: ExchangeApi | undefined;
 }
 
 export interface ApiParts {
@@ -195,5 +197,6 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
     }),
     fallbacks,
     sources: { configured: [...sources.keys()], leftOut, orders },
+    exchange: composeExchange(env),
   });
 };
