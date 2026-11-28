@@ -105,4 +105,21 @@ describe('withBudget', () => {
 
     expect(since).toEqual([Date.UTC(2026, 10, 7)]);
   });
+
+  it('keeps the interactive share of the budget out of reach of background calls', async () => {
+    const clock = manualClock(Date.UTC(2026, 10, 7, 12));
+    const source = fakeSource('ensemble', { follows: verified(1) });
+    const budgeted = withBudget(
+      source,
+      { unit: 'units', daily: 10, interactiveShare: 0.5 },
+      { ledger: { spentSince: () => Promise.resolve(5) }, clock, onReached: () => undefined },
+    );
+
+    await expect(
+      askFollows(budgeted, followsCheck, { ...context(), priority: 'background' }),
+    ).resolves.toMatchObject({ error: { kind: 'budget' } });
+    await expect(askFollows(budgeted, followsCheck, context())).resolves.toMatchObject({
+      outcome: 'verified',
+    });
+  });
 });

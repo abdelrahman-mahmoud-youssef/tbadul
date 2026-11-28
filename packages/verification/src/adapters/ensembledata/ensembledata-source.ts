@@ -204,7 +204,7 @@ export const ensembledataSource = (deps: EnsembledataDeps): VerificationSource =
                 schema: likedPostsSchema,
                 read: likedPostsPage,
               }),
-              check.content,
+              check.contents,
               (post) => post.aweme_id,
               units.cost,
             ),

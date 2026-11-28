@@ -23,7 +23,13 @@ export {
   type FallbackCount,
   type FallbackCounter,
 } from './application/fallback-counter.ts';
-export type { Verify, VerifyFollowsBatch, VerifyOptions } from './application/chain.ts';
+export type {
+  Verify,
+  VerifyFollowsBatch,
+  VerifyLikedBatch,
+  VerifyOptions,
+  VerifyPerformer,
+} from './application/chain.ts';
 export type { VerifyOwnership } from './application/ownership.ts';
 export {
   createVerifier,
@@ -51,6 +57,8 @@ export type {
   FollowsRead,
   FollowsTarget,
 } from './domain/follows-batch.ts';
+export type { LikedAnswer, LikedBatch, LikedRead } from './domain/liked-batch.ts';
+export type { PerformerRecheck, PerformerVerdicts } from './domain/performer-recheck.ts';
 export { parseHandle, type Handle } from './domain/handle.ts';
 export type { InvalidInput, InvalidInputKind } from './domain/invalid-input.ts';
 export {
@@ -90,6 +98,8 @@ export type { ConcurrencyLimit } from './adapters/resilience/with-bulkhead.ts';
 export type {
   CallContext,
   FollowsAsk,
+  LikedAsk,
+  Priority,
   SourceAnswer,
   SourceCheck,
   SourceCheckOf,

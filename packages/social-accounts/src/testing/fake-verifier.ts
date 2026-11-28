@@ -96,6 +96,8 @@ export const fakeVerifier = (script: FakeVerifierScript): FakeVerifier => {
     options,
     verify: verify as Verifier['verify'],
     verifyFollowsBatch,
+    verifyLikedBatch: () => Promise.reject(new Error('not scripted')),
+    verifyPerformer: () => Promise.reject(new Error('not scripted')),
     verifyOwnership: () => Promise.reject(new Error('not scripted')),
   };
 };

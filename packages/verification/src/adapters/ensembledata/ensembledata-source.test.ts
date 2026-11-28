@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { MockAgent, setGlobalDispatcher, type Interceptable } from 'undici';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { accountId } from '../../domain/account-id.ts';
-import { askFollows } from '../../testing/fake-source.ts';
+import { askFollows, askLiked } from '../../testing/fake-source.ts';
 import { content, context, handle } from '../../testing/fixtures.ts';
 import { manualClock } from '../../testing/manual-clock.ts';
 import { createHttpClient } from '../http/http-client.ts';
@@ -536,7 +536,7 @@ describe('ensembledataSource', () => {
 
     it('reads liked posts by the performer id without a profile call', async () => {
       likedPosts(synthetic('liked-posts-page.json'));
-      await expect(source.answer(byId, context())).resolves.toEqual({
+      await expect(askLiked(source, byId, context())).resolves.toEqual({
         outcome: 'verified',
         evidence: { pagesRead: 1, listExhausted: false, entriesRead: 2 },
         cost: units(1),
@@ -546,7 +546,7 @@ describe('ensembledataSource', () => {
     it('resolves the secUid through the profile when likes are public', async () => {
       info(infoWith({ openFavorite: true }));
       likedPosts(synthetic('liked-posts-page.json'));
-      await expect(source.answer(check, context())).resolves.toEqual({
+      await expect(askLiked(source, check, context())).resolves.toEqual({
         outcome: 'verified',
         evidence: { pagesRead: 1, listExhausted: false, entriesRead: 2 },
         cost: units(2),
@@ -555,7 +555,7 @@ describe('ensembledataSource', () => {
 
     it('answers private from the recorded profile when likes are hidden', async () => {
       info(recorded('info-tiktok.json'));
-      await expect(source.answer(check, context())).resolves.toEqual({
+      await expect(askLiked(source, check, context())).resolves.toEqual({
         outcome: 'private',
         cost: units(1),
       });
@@ -563,7 +563,7 @@ describe('ensembledataSource', () => {
 
     it('answers private for the recorded hidden-likes info', async () => {
       likedPosts(recorded('liked-posts-hidden.json'));
-      await expect(source.answer(byId, context())).resolves.toEqual({
+      await expect(askLiked(source, byId, context())).resolves.toEqual({
         outcome: 'private',
         cost: units(1),
       });
@@ -573,7 +573,7 @@ describe('ensembledataSource', () => {
       likedPosts(synthetic('liked-posts-page.json'));
       likedPosts(synthetic('liked-posts-last-page.json'), '1617308384000');
       await expect(
-        source.answer({ ...byId, content: content('7000000000000000009') }, context()),
+        askLiked(source, { ...byId, content: content('7000000000000000009') }, context()),
       ).resolves.toEqual({
         outcome: 'not_following',
         evidence: { pagesRead: 2, listExhausted: true, entriesRead: 3 },
@@ -587,7 +587,7 @@ describe('ensembledataSource', () => {
       ['a body that is not JSON', 'not json'],
     ])('answers parse for %s', async (_label, body) => {
       likedPosts(raw(200, body, 1));
-      await expect(source.answer(byId, context())).resolves.toMatchObject({
+      await expect(askLiked(source, byId, context())).resolves.toMatchObject({
         outcome: 'source_error',
         error: { kind: 'parse' },
         cost: units(1),

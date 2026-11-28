@@ -9,6 +9,7 @@ import type { ContentId } from '../domain/content-id.ts';
 import type { ProfileEvidence } from '../domain/evidence.ts';
 import type { FollowsRead, FollowsTarget } from '../domain/follows-batch.ts';
 import type { Handle } from '../domain/handle.ts';
+import type { LikedRead } from '../domain/liked-batch.ts';
 import type { Cost, SourceError } from '../domain/outcome.ts';
 import type { Result } from '../domain/result.ts';
 import type { CallContext } from '../ports/verification-source.ts';
@@ -120,18 +121,18 @@ export const scanFollowing = async <T, C = string>(
 export const scanLiked = async <T, C = string>(
   context: CallContext,
   readPage: (cursor: C | undefined) => Promise<PageRead<T, C>>,
-  content: ContentId,
+  contents: readonly ContentId[],
   idOf: (item: T) => string,
   costOf: (pagesRead: number) => Cost,
-): Promise<Answer<'liked'>> => {
+): Promise<LikedRead> => {
   const scan = await scanList(
     context,
     readPage,
-    [content],
+    contents,
     (item, sought) => (idOf(item) === sought.value ? 'same' : 'other'),
     costOf,
   );
-  return scan.answerAt(0);
+  return { answers: contents.map((_, index) => scan.answerAt(index)) };
 };
 
 export const withPerformer = async <R>(

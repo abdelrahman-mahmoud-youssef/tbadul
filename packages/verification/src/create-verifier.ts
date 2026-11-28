@@ -6,10 +6,14 @@ import { cachedVerifyWith } from './application/cached-profile.ts';
 import { followingCache } from './application/following-cache.ts';
 import {
   verifyFollowsBatchWith,
+  verifyLikedBatchWith,
+  verifyPerformerWith,
   verifyWith,
   type SourcesByKind,
   type Verify,
   type VerifyFollowsBatch,
+  type VerifyLikedBatch,
+  type VerifyPerformer,
 } from './application/chain.ts';
 import { verifyOwnershipWith, type VerifyOwnership } from './application/ownership.ts';
 import type { Clock } from './ports/clock.ts';
@@ -32,7 +36,14 @@ export const verifierConfigSchema = z.object({
   confirmNotFound: z.boolean().default(true),
   listCacheTtlMs: z.number().int().nonnegative().default(30_000),
   budgets: z
-    .record(z.string().min(1), z.object({ unit: z.enum(costUnits), daily: z.number().positive() }))
+    .record(
+      z.string().min(1),
+      z.object({
+        unit: z.enum(costUnits),
+        daily: z.number().positive(),
+        interactiveShare: z.number().min(0).lt(1).optional(),
+      }),
+    )
     .default({}),
   concurrency: z
     .record(
@@ -65,6 +76,8 @@ export interface VerifierDeps {
 export interface Verifier {
   readonly verify: Verify;
   readonly verifyFollowsBatch: VerifyFollowsBatch;
+  readonly verifyLikedBatch: VerifyLikedBatch;
+  readonly verifyPerformer: VerifyPerformer;
   readonly verifyOwnership: VerifyOwnership;
 }
 
@@ -143,6 +156,8 @@ export const createVerifier = (config: VerifierConfig, deps: VerifierDeps): Veri
   return {
     verify,
     verifyFollowsBatch: verifyFollowsBatchWith(chainDeps),
+    verifyLikedBatch: verifyLikedBatchWith(chainDeps),
+    verifyPerformer: verifyPerformerWith(chainDeps),
     verifyOwnership: verifyOwnershipWith(chain),
   };
 };

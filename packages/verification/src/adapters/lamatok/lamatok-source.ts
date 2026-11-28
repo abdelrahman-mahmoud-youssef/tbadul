@@ -159,7 +159,7 @@ export const lamatokSource = (deps: LamatokDeps): VerificationSource => {
                 schema: likesPageSchema,
                 read: likesPage,
               }),
-              check.content,
+              check.contents,
               (item) => item.id,
               perRequest(costBefore),
             ),

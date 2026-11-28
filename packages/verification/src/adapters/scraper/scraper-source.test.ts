@@ -4,7 +4,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { accountId } from '../../domain/account-id.ts';
 import { err, ok } from '../../domain/result.ts';
 import type { RequestSigner } from '../../ports/request-signer.ts';
-import { askFollows } from '../../testing/fake-source.ts';
+import { askFollows, askLiked } from '../../testing/fake-source.ts';
 import { content, context, handle } from '../../testing/fixtures.ts';
 import { createHttpClient } from '../http/http-client.ts';
 import { scraperSource } from './scraper-source.ts';
@@ -365,7 +365,7 @@ describe('scraperSource', () => {
       });
       liked(listPage({ itemList: [{ id: '7000000000000000001' }], hasMore: false, cursor: 0 }));
       await expect(
-        direct.answer({ ...check, performerId: accountId('tiktok', profileSecUid) }, context()),
+        askLiked(direct, { ...check, performerId: accountId('tiktok', profileSecUid) }, context()),
       ).resolves.toEqual({
         outcome: 'verified',
         evidence: { pagesRead: 1, listExhausted: false, entriesRead: 1 },
@@ -376,7 +376,7 @@ describe('scraperSource', () => {
 
     it('answers private from the profile when likes are hidden', async () => {
       profile(fixture('profile-public.html'));
-      await expect(source.answer(check, context())).resolves.toEqual({
+      await expect(askLiked(source, check, context())).resolves.toEqual({
         outcome: 'private',
         cost: { unit: 'request', amount: 1 },
       });
@@ -385,7 +385,7 @@ describe('scraperSource', () => {
     it('answers private when the list endpoint returns no items for hidden likes', async () => {
       profile(profilePage({ openFavorite: true }));
       liked(fixture('liked-hidden.json'));
-      await expect(source.answer(check, context())).resolves.toEqual({
+      await expect(askLiked(source, check, context())).resolves.toEqual({
         outcome: 'private',
         cost: { unit: 'request', amount: 2 },
       });
@@ -400,7 +400,7 @@ describe('scraperSource', () => {
           cursor: 9,
         }),
       );
-      await expect(source.answer(check, context())).resolves.toEqual({
+      await expect(askLiked(source, check, context())).resolves.toEqual({
         outcome: 'verified',
         evidence: { pagesRead: 1, listExhausted: false, entriesRead: 2 },
         cost: { unit: 'request', amount: 2 },
@@ -410,7 +410,7 @@ describe('scraperSource', () => {
     it('answers not_following when the liked list ends without the content', async () => {
       profile(profilePage({ openFavorite: true }));
       liked(listPage({ itemList: [{ id: '1' }], hasMore: false, cursor: 0 }));
-      await expect(source.answer(check, context())).resolves.toEqual({
+      await expect(askLiked(source, check, context())).resolves.toEqual({
         outcome: 'not_following',
         evidence: { pagesRead: 1, listExhausted: true, entriesRead: 1 },
         cost: { unit: 'request', amount: 2 },

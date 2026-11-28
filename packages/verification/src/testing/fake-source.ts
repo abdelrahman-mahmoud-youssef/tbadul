@@ -9,19 +9,34 @@ import {
   followsChecksOf,
   type FollowsAnswer,
 } from '../domain/follows-batch.ts';
+import {
+  likedAnswerAt,
+  likedBatchOf,
+  likedChecksOf,
+  type LikedAnswer,
+} from '../domain/liked-batch.ts';
 import type { Platform } from '../domain/platform.ts';
 import { ok } from '../domain/result.ts';
 import type { SourceName } from '../domain/source-name.ts';
-import type { CallContext, FollowsAsk, VerificationSource } from '../ports/verification-source.ts';
+import type {
+  CallContext,
+  FollowsAsk,
+  LikedAsk,
+  VerificationSource,
+} from '../ports/verification-source.ts';
 
 type FollowsReply = Answer<'follows'> | FollowsAnswer;
 
 export type FollowsHandler = (check: FollowsAsk, context: CallContext) => Promise<FollowsReply>;
 
+type LikedReply = Answer<'liked'> | LikedAnswer;
+
+export type LikedHandler = (check: LikedAsk, context: CallContext) => Promise<LikedReply>;
+
 export interface FakeAnswers {
   readonly profile?: Answer<'profile'> | CheckHandler<'profile'>;
   readonly follows?: FollowsReply | FollowsHandler;
-  readonly liked?: Answer<'liked'> | CheckHandler<'liked'>;
+  readonly liked?: LikedReply | LikedHandler;
 }
 
 export interface FakeSource extends VerificationSource {
@@ -30,6 +45,9 @@ export interface FakeSource extends VerificationSource {
 
 const perTarget = (check: FollowsAsk, reply: FollowsReply): FollowsAnswer =>
   'answers' in reply ? reply : { answers: check.targets.map(() => reply), listed: [] };
+
+const perContent = (check: LikedAsk, reply: LikedReply): LikedAnswer =>
+  'answers' in reply ? reply : { answers: check.contents.map(() => reply) };
 
 export const fakeSource = (
   name: SourceName,
@@ -55,9 +73,9 @@ export const fakeSource = (
     });
   const likedHandler: CheckHandler<'liked'> | undefined =
     liked &&
-    ((check, context) => {
-      calls.push(check);
-      return typeof liked === 'function' ? liked(check, context) : Promise.resolve(liked);
+    (async (check, context) => {
+      calls.push(...likedChecksOf(check));
+      return perContent(check, typeof liked === 'function' ? await liked(check, context) : liked);
     });
   const handlers: CheckHandlers = {
     ...(profileHandler && { profile: profileHandler }),
@@ -89,6 +107,13 @@ export const askFollows = async (
   context: CallContext,
 ): Promise<Answer<'follows'>> =>
   answerAt(await source.answer({ ...followsBatchOf(check), kind: 'follows' }, context), 0);
+
+export const askLiked = async (
+  source: VerificationSource,
+  check: CheckOf<'liked'>,
+  context: CallContext,
+): Promise<Answer<'liked'>> =>
+  likedAnswerAt(await source.answer({ ...likedBatchOf(check), kind: 'liked' }, context), 0);
 
 export const hangingUntilAborted = (_check: unknown, context: CallContext): Promise<never> =>
   new Promise((_, reject) => {

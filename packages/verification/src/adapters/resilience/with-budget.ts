@@ -14,6 +14,7 @@ import type {
 export interface DailyBudget {
   readonly unit: CostUnit;
   readonly daily: number;
+  readonly interactiveShare?: number | undefined;
 }
 
 export type BudgetReached = (source: SourceName, day: string) => void;
@@ -77,10 +78,14 @@ export const withBudget = (
       if (seeded === undefined) {
         return refuse(spend, `${source.name} spend for ${spend.day} could not be read`);
       }
-      if (seeded + spend.spent + spend.reserved >= budget.daily) {
+      const ceiling =
+        context.priority === 'background'
+          ? budget.daily * (1 - (budget.interactiveShare ?? 0))
+          : budget.daily;
+      if (seeded + spend.spent + spend.reserved >= ceiling) {
         return refuse(
           spend,
-          `${source.name} reached its daily budget of ${String(budget.daily)} ${budget.unit}`,
+          `${source.name} reached its ${context.priority ?? 'interactive'} budget of ${String(ceiling)} ${budget.unit}`,
         );
       }
       spend.reserved += 1;

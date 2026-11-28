@@ -7,9 +7,16 @@ import {
   followsChecksOf,
   type FollowsBatch,
 } from '../domain/follows-batch.ts';
+import {
+  likedAnswerAt,
+  likedBatchOf,
+  likedChecksOf,
+  type LikedBatch,
+} from '../domain/liked-batch.ts';
+import type { PerformerRecheck, PerformerVerdicts } from '../domain/performer-recheck.ts';
 import type { Outcome } from '../domain/outcome.ts';
 import { samePlatform, type Platform } from '../domain/platform.ts';
-import { rejectShortList } from '../domain/short-list.ts';
+import { rejectShortList, rejectUnfinishedList } from '../domain/short-list.ts';
 import type { SourceName } from '../domain/source-name.ts';
 import type { Verdict } from '../domain/verdict.ts';
 import type { FollowingCache } from './following-cache.ts';
@@ -17,6 +24,7 @@ import type { Clock } from '../ports/clock.ts';
 import type { MeasurementSink } from '../ports/measurement-sink.ts';
 import type {
   CallContext,
+  Priority,
   SourceAnswer,
   SourceCheckOf,
   VerificationSource,
@@ -37,12 +45,24 @@ export interface ChainDeps {
 export interface VerifyOptions {
   readonly signal?: AbortSignal;
   readonly maxAgeMs?: number;
+  readonly pageCap?: number;
+  readonly priority?: Priority;
 }
 
 export type Verify = <K extends CheckKind>(
   check: CheckOf<K>,
   options?: VerifyOptions,
 ) => Promise<Verdict<K>>;
+
+export type VerifyLikedBatch = (
+  batch: LikedBatch,
+  options?: VerifyOptions,
+) => Promise<readonly Verdict<'liked'>[]>;
+
+export type VerifyPerformer = (
+  recheck: PerformerRecheck,
+  options?: VerifyOptions,
+) => Promise<PerformerVerdicts>;
 
 export type VerifyFollowsBatch = (
   batch: FollowsBatch,
@@ -64,7 +84,8 @@ const serves = (source: VerificationSource, platform: Platform, kind: CheckKind)
 
 const callContext = (deps: ChainDeps, options: VerifyOptions): CallContext => ({
   signal: options.signal ?? new AbortController().signal,
-  pageCap: deps.pageCap,
+  pageCap: options.pageCap ?? deps.pageCap,
+  ...(options.priority !== undefined && { priority: options.priority }),
 });
 
 const askSource = async <K extends CheckKind>(
@@ -119,7 +140,7 @@ const awaitsConfirmation = (
   ((answer.outcome === 'not_following' && deps.confirmNotFollowing) ||
     (answer.outcome === 'not_found' && deps.confirmNotFound === true));
 
-const leastSettled = (answers: readonly Answer<'follows'>[]): Answer<'follows'> =>
+const leastSettled = <A extends Answer<CheckKind>>(answers: readonly A[]): A =>
   answers.reduce((least, answer) =>
     leastSettledFirst.indexOf(answer.outcome) < leastSettledFirst.indexOf(least.outcome)
       ? answer
@@ -224,38 +245,110 @@ export const verifyFollowsBatchWith =
     return followsChecksOf(batch).map(verdictAt);
   };
 
-const verifyOne = async (
+const verifyProfile = async (
   deps: ChainDeps,
-  check: CheckOf<'profile' | 'liked'>,
+  check: CheckOf<'profile'>,
   options: VerifyOptions,
-): Promise<Verdict<'profile' | 'liked'>> => {
+): Promise<Verdict<'profile'>> => {
   const context = callContext(deps, options);
   const attempts: Attempt[] = [];
-  const eligible = deps.sources[check.kind].filter((source) =>
-    serves(source, checkPlatform(check), check.kind),
+  const eligible = deps.sources.profile.filter((source) =>
+    serves(source, checkPlatform(check), 'profile'),
   );
-  let awaitingConfirmation = false;
   for (const source of eligible) {
     const startedAt = deps.clock.now();
     const answer = await askSource(source, check, context);
-    const attempt = toAttempt(source, check.kind, answer, startedAt, deps.clock.now());
+    const attempt = toAttempt(source, 'profile', answer, startedAt, deps.clock.now());
     attempts.push(attempt);
     deps.measurements.record(attempt);
-    if (answer.outcome === 'source_error') continue;
-    const confirm =
-      check.kind !== 'profile' &&
-      awaitsConfirmation(deps, answer, eligible) &&
-      !awaitingConfirmation;
-    if (!confirm) return settle(check, answer, source.name, attempts);
-    awaitingConfirmation = true;
+    if (answer.outcome !== 'source_error') return settle(check, answer, source.name, attempts);
   }
   return { outcome: 'source_error', check, attempts };
 };
 
+type LikedVerdictAt = (check: CheckOf<'liked'>, index: number) => Verdict<'liked'>;
+
+const verifyLiked = async (
+  deps: ChainDeps,
+  batch: LikedBatch,
+  options: VerifyOptions,
+): Promise<LikedVerdictAt> => {
+  const context = callContext(deps, options);
+  const attempts: Attempt[] = [];
+  const eligible = deps.sources.liked.filter((source) =>
+    serves(source, batch.performer.platform, 'liked'),
+  );
+  const settled = new Map<number, (check: CheckOf<'liked'>) => Verdict<'liked'>>();
+  const awaiting = new Set<number>();
+  for (const source of eligible) {
+    const open = batch.contents.flatMap((content, index) =>
+      settled.has(index) ? [] : [{ content, index }],
+    );
+    if (open.length === 0) break;
+    const startedAt = deps.clock.now();
+    const reply = await askSource(
+      source,
+      { ...batch, kind: 'liked', contents: open.map(({ content }) => content) },
+      context,
+    );
+    const answered = open.map(({ index }, position) => ({
+      index,
+      answer: rejectUnfinishedList(likedAnswerAt(reply, position)),
+    }));
+    const attempt = toAttempt(
+      source,
+      'liked',
+      leastSettled(answered.map(({ answer }) => answer)),
+      startedAt,
+      deps.clock.now(),
+    );
+    attempts.push(attempt);
+    deps.measurements.record(attempt);
+    for (const { index, answer } of answered) {
+      if (answer.outcome === 'source_error') continue;
+      if (awaitsConfirmation(deps, answer, eligible) && !awaiting.has(index)) {
+        awaiting.add(index);
+        continue;
+      }
+      settled.set(index, (check) => settle(check, answer, source.name, attempts));
+    }
+  }
+  return (check, index) =>
+    settled.get(index)?.(check) ?? { outcome: 'source_error', check, attempts };
+};
+
+export const verifyPerformerWith =
+  (deps: ChainDeps): VerifyPerformer =>
+  async (recheck, options = {}) => {
+    const { follows, liked, ...performer } = recheck;
+    const [followVerdicts, likedVerdicts] = await Promise.all([
+      follows.length === 0
+        ? []
+        : verifyFollowsBatchWith(deps)({ ...performer, targets: follows }, options),
+      liked.length === 0
+        ? []
+        : verifyLikedBatchWith(deps)({ ...performer, contents: liked }, options),
+    ]);
+    return { follows: followVerdicts, liked: likedVerdicts };
+  };
+
+export const verifyLikedBatchWith =
+  (deps: ChainDeps): VerifyLikedBatch =>
+  async (batch, options = {}) => {
+    const verdictAt = await verifyLiked(deps, batch, options);
+    return likedChecksOf(batch).map(verdictAt);
+  };
+
 export const verifyWith = (deps: ChainDeps): Verify => {
-  const verify = async (check: Check, options: VerifyOptions = {}) =>
-    check.kind === 'follows'
-      ? (await verifyFollows(deps, followsBatchOf(check), options))(check, 0)
-      : verifyOne(deps, check, options);
+  const verify = async (check: Check, options: VerifyOptions = {}) => {
+    switch (check.kind) {
+      case 'follows':
+        return (await verifyFollows(deps, followsBatchOf(check), options))(check, 0);
+      case 'liked':
+        return (await verifyLiked(deps, likedBatchOf(check), options))(check, 0);
+      case 'profile':
+        return verifyProfile(deps, check, options);
+    }
+  };
   return verify as Verify;
 };

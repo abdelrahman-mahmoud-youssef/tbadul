@@ -1,5 +1,6 @@
 export {
   askFollows,
+  askLiked,
   fakeSource,
   followingPages,
   hangingUntilAborted,

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { MockAgent, setGlobalDispatcher, type Interceptable } from 'undici';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { accountId } from '../../domain/account-id.ts';
-import { askFollows } from '../../testing/fake-source.ts';
+import { askFollows, askLiked } from '../../testing/fake-source.ts';
 import { content, context, handle } from '../../testing/fixtures.ts';
 import { createHttpClient } from '../http/http-client.ts';
 import { lamatokSource } from './lamatok-source.ts';
@@ -434,7 +434,7 @@ describe('lamatokSource', () => {
 
     it('reads the likes by secUid without a profile call when the id is known', async () => {
       likes(synthetic('likes-page.json'), { cursor: null });
-      await expect(source.answer(byId, context())).resolves.toEqual({
+      await expect(askLiked(source, byId, context())).resolves.toEqual({
         outcome: 'verified',
         evidence: { pagesRead: 1, listExhausted: false, entriesRead: 2 },
         cost: request(1),
@@ -444,7 +444,7 @@ describe('lamatokSource', () => {
     it('resolves the secUid through the profile when the id is not known', async () => {
       profile(publicProfileWith({ openFavorite: true }));
       likes(synthetic('likes-page.json'), { cursor: null });
-      await expect(source.answer(check, context())).resolves.toEqual({
+      await expect(askLiked(source, check, context())).resolves.toEqual({
         outcome: 'verified',
         evidence: { pagesRead: 1, listExhausted: false, entriesRead: 2 },
         cost: request(2),
@@ -453,7 +453,7 @@ describe('lamatokSource', () => {
 
     it('answers private from the profile when likes are hidden', async () => {
       profile(synthetic('profile-public.json'));
-      await expect(source.answer(check, context())).resolves.toEqual({
+      await expect(askLiked(source, check, context())).resolves.toEqual({
         outcome: 'private',
         cost: request(1),
       });
@@ -461,7 +461,7 @@ describe('lamatokSource', () => {
 
     it('answers not_found when the profile is not found', async () => {
       profile('{"detail":"Not found"}', 404);
-      await expect(source.answer(check, context())).resolves.toEqual({
+      await expect(askLiked(source, check, context())).resolves.toEqual({
         outcome: 'not_found',
         cost: request(1),
       });
@@ -469,7 +469,7 @@ describe('lamatokSource', () => {
 
     it('answers private when the likes endpoint withholds the list', async () => {
       likes(synthetic('likes-hidden.json'));
-      await expect(source.answer(byId, context())).resolves.toEqual({
+      await expect(askLiked(source, byId, context())).resolves.toEqual({
         outcome: 'private',
         cost: request(1),
       });
@@ -481,7 +481,7 @@ describe('lamatokSource', () => {
         cursor: '1790889878000',
       });
       await expect(
-        source.answer({ ...byId, content: content('7000000000000000009') }, context()),
+        askLiked(source, { ...byId, content: content('7000000000000000009') }, context()),
       ).resolves.toEqual({
         outcome: 'not_following',
         evidence: { pagesRead: 2, listExhausted: true, entriesRead: 3 },
@@ -496,7 +496,7 @@ describe('lamatokSource', () => {
       ['a body that is not JSON', 'not json'],
     ])('answers parse for %s', async (_label, body) => {
       likes(body);
-      await expect(source.answer(byId, context())).resolves.toMatchObject({
+      await expect(askLiked(source, byId, context())).resolves.toMatchObject({
         outcome: 'source_error',
         error: { kind: 'parse' },
         cost: request(1),
@@ -505,7 +505,7 @@ describe('lamatokSource', () => {
 
     it('answers unknown_status for an unknown status code', async () => {
       likes('{"statusCode":10222}');
-      await expect(source.answer(byId, context())).resolves.toMatchObject({
+      await expect(askLiked(source, byId, context())).resolves.toMatchObject({
         outcome: 'source_error',
         error: { kind: 'unknown_status', providerStatus: 10222 },
       });

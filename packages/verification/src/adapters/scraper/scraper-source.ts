@@ -202,7 +202,7 @@ export const scraperSource = (deps: ScraperDeps): VerificationSource =>
             scanLiked(
               context,
               signedPage(deps, context, (cursor) => likedUrl(account.value, cursor), readLiked),
-              check.content,
+              check.contents,
               (item) => item.id,
               perRequest(costBefore),
             ),

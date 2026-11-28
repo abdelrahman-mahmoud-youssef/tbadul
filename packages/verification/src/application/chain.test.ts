@@ -6,7 +6,7 @@ import { followsCheck, likedCheck, listEvidence } from '../testing/fixtures.ts';
 import { manualClock } from '../testing/manual-clock.ts';
 import { recordingSink } from '../testing/recording-sink.ts';
 import { everyKind } from '../testing/orders.ts';
-import { verifyWith } from './chain.ts';
+import { verifyPerformerWith, verifyWith } from './chain.ts';
 
 const cost = { unit: 'request', amount: 1 } as const;
 const verified: Answer<'follows'> = { outcome: 'verified', evidence: listEvidence, cost };
@@ -254,5 +254,56 @@ describe('verify with not_found confirmed by a later source', () => {
     await expect(confirming(true, { follows: notFound })(followsCheck)).resolves.toMatchObject({
       outcome: 'not_found',
     });
+  });
+});
+
+describe('liked lists', () => {
+  const likedNotFollowing = (listExhausted: boolean): Answer<'liked'> => ({
+    outcome: 'not_following',
+    evidence: { ...listEvidence, listExhausted },
+    cost,
+  });
+
+  it('never answers not liked from a list that was not read to its end', async () => {
+    const { verify } = chain({ liked: likedNotFollowing(false) });
+    const verdict = await verify(likedCheck);
+    expect(verdict.outcome).toBe('source_error');
+    expect(verdict.attempts[0]?.error?.kind).toBe('incomplete_list');
+  });
+
+  it('answers not liked from a list read to its end', async () => {
+    const { verify } = chain({ liked: likedNotFollowing(true) });
+    await expect(verify(likedCheck)).resolves.toMatchObject({ outcome: 'not_following' });
+  });
+
+  it('answers private for a hidden liked list without calling the next source', async () => {
+    const { verify, fakes } = chain({ liked: { outcome: 'private', cost } }, { liked: verified });
+    await expect(verify(likedCheck)).resolves.toMatchObject({ outcome: 'private' });
+    expect(fakes[1]?.calls).toEqual([]);
+  });
+});
+
+describe('verifyPerformer', () => {
+  it('asks each source once per list kind for every follow target and liked video', async () => {
+    const fakes = [fakeSource('s0', { follows: verified, liked: verified })];
+    const verifyPerformer = verifyPerformerWith({
+      sources: everyKind(fakes),
+      clock: manualClock(),
+      measurements: recordingSink(),
+      pageCap: 3,
+      confirmNotFollowing: false,
+    });
+    const { follows, liked } = await verifyPerformer({
+      performer: followsCheck.performer,
+      follows: [
+        { target: followsCheck.target, targetId: followsCheck.targetId },
+        { target: followsCheck.target, targetId: followsCheck.targetId },
+      ],
+      liked: [likedCheck.content, likedCheck.content, likedCheck.content],
+    });
+    expect(follows).toHaveLength(2);
+    expect(liked).toHaveLength(3);
+    expect(fakes[0]?.calls.filter((call) => call.kind === 'liked')).toHaveLength(3);
+    expect(liked.every((verdict) => verdict.attempts.length === 1)).toBe(true);
   });
 });
