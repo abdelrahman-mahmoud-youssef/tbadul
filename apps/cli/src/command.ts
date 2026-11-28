@@ -2,7 +2,7 @@ import { userRoles, type UserRole } from '@engagement-exchange/db';
 import { claimId, type ClaimId } from '@engagement-exchange/social-accounts';
 import { err, ok, parseHandle, type Handle, type Result } from '@engagement-exchange/verification';
 import { z } from 'zod';
-import { parseDemo, type Demo, type WatchFlags } from './commands/demo/demo.ts';
+import { parseDemo, type Demo, type RecheckFlags, type WatchFlags } from './commands/demo/demo.ts';
 
 export type Command =
   | { readonly kind: 'demo'; readonly demo: Demo }
@@ -18,7 +18,7 @@ export type DatabaseCommand = Extract<
   { kind: 'user add' | 'user role' | 'pool add' | 'pool list' }
 >;
 
-export interface CommandFlags extends WatchFlags {
+export interface CommandFlags extends WatchFlags, RecheckFlags {
   readonly name?: string | undefined;
 }
 

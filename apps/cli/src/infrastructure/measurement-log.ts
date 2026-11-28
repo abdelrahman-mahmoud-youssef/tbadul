@@ -28,6 +28,8 @@ const subjectsOf = (demo: Demo): Subjects => {
     case 'profile':
     case 'owns':
       return { performer: demo.subject };
+    case 'recheck':
+      return { performer: demo.performer };
     case 'follows':
     case 'watch':
       return { performer: demo.performer, target: demo.target };

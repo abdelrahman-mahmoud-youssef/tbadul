@@ -22,7 +22,18 @@ export type Demo =
       readonly target: Handle;
       readonly every: number | undefined;
       readonly times: number | undefined;
+    }
+  | {
+      readonly command: 'recheck';
+      readonly performer: Handle;
+      readonly follows: readonly Handle[];
+      readonly liked: readonly ContentId[];
     };
+
+export interface RecheckFlags {
+  readonly follows?: readonly string[] | undefined;
+  readonly liked?: readonly string[] | undefined;
+}
 
 export interface WatchFlags {
   readonly every?: string | undefined;
@@ -70,15 +81,45 @@ const parseWatch = (performer: string, target: string, flags: WatchFlags): Resul
   });
 };
 
+const all = <T>(items: readonly Result<T, string>[]): Result<readonly T[], string> => {
+  const values: T[] = [];
+  for (const item of items) {
+    if (!item.ok) return item;
+    values.push(item.value);
+  }
+  return ok(values);
+};
+
+const parseRecheck = (performer: string, flags: RecheckFlags): Result<Demo, string> => {
+  const parsedPerformer = handle(performer);
+  if (!parsedPerformer.ok) return parsedPerformer;
+  const follows = all((flags.follows ?? []).map(handle));
+  if (!follows.ok) return follows;
+  const liked = all((flags.liked ?? []).map(content));
+  if (!liked.ok) return liked;
+  if (follows.value.length === 0 && liked.value.length === 0) {
+    return err('recheck needs at least one --follows or --liked');
+  }
+  return ok({
+    command: 'recheck',
+    performer: parsedPerformer.value,
+    follows: follows.value,
+    liked: liked.value,
+  });
+};
+
 export const parseDemo = (
   positionals: readonly string[],
-  flags: WatchFlags = {},
+  flags: WatchFlags & RecheckFlags = {},
 ): Result<Demo, string> | undefined => {
   const [command, first, second, third] = positionals;
   if (command === 'watch' && first === 'follows' && third !== undefined) {
     return positionals.length === 4 && second !== undefined
       ? parseWatch(second, third, flags)
       : undefined;
+  }
+  if (command === 'recheck' && first !== undefined && positionals.length === 2) {
+    return parseRecheck(first, flags);
   }
   if (command === 'profile' && first !== undefined && positionals.length === 2) {
     const subject = handle(first);

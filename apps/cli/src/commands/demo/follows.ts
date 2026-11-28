@@ -3,6 +3,7 @@ import type {
   Attempt,
   BioToken,
   ContentId,
+  FollowsTarget,
   Handle,
   Outcome,
   ProfileEvidence,
@@ -194,4 +195,65 @@ export const likedCommand = async (
     content,
   });
   return finish(label, verdict.outcome, attempts);
+};
+
+const worst = (outcomes: readonly Outcome[]): Outcome =>
+  outcomes.reduce(
+    (worse, outcome) => (exitCodes[outcome] > exitCodes[worse] ? outcome : worse),
+    'verified',
+  );
+
+export const recheckCommand = async (
+  verifier: Verifier,
+  attempts: readonly Attempt[],
+  performer: Handle,
+  follows: readonly Handle[],
+  liked: readonly ContentId[],
+): Promise<number> => {
+  const performerProfile = await resolve(verifier, performer);
+  if (!performerProfile.ok) {
+    return finish(`performer @${performer.value}`, performerProfile.outcome, attempts);
+  }
+  const { evidence } = performerProfile;
+  const targets: FollowsTarget[] = [];
+  for (const target of follows) {
+    const targetProfile = await resolve(verifier, target);
+    if (!targetProfile.ok) {
+      return finish(`target @${target.value}`, targetProfile.outcome, attempts);
+    }
+    targets.push({ target, targetId: targetProfile.evidence.accountId });
+  }
+  const verdicts = await verifier.verifyPerformer({
+    performer,
+    performerId: evidence.accountId,
+    ...(evidence.followingCount !== undefined && {
+      performerFollowingCount: evidence.followingCount,
+    }),
+    follows: evidence.isPrivate || evidence.followingVisible === false ? [] : targets,
+    liked: evidence.isPrivate || evidence.likesVisible === false ? [] : liked,
+  });
+  const lines = [
+    ...verdicts.follows.map(
+      (verdict) =>
+        `follows @${verdict.check.target.value}: ${outcomeOf(verdict.outcome, verdict.attempts)}`,
+    ),
+    ...verdicts.liked.map(
+      (verdict) =>
+        `liked ${verdict.check.content.value}: ${outcomeOf(verdict.outcome, verdict.attempts)}`,
+    ),
+  ];
+  const hiddenFollows =
+    verdicts.follows.length === 0 && targets.length > 0 ? ['private' as const] : [];
+  const hiddenLikes = verdicts.liked.length === 0 && liked.length > 0 ? ['private' as const] : [];
+  return finish(
+    `recheck @${performer.value}`,
+    worst([
+      ...verdicts.follows.map(({ outcome }) => outcome),
+      ...verdicts.liked.map(({ outcome }) => outcome),
+      ...hiddenFollows,
+      ...hiddenLikes,
+    ]),
+    attempts,
+    lines,
+  );
 };

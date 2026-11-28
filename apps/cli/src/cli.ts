@@ -24,6 +24,7 @@ import {
   followsCommand,
   likedCommand,
   ownsCommand,
+  recheckCommand,
   profileCommand,
   usageError,
 } from './commands/demo/follows.ts';
@@ -60,6 +61,7 @@ export const usage = [
   '  cli owns <handle> <bio-token> [--source <name>]',
   '  cli follows <performer> <target> [--source <name>]',
   '  cli liked <performer> <video-id-or-url> [--source <name>]',
+  '  cli recheck <performer> [--follows <handle>]... [--liked <video-id-or-url>]... [--source <name>]',
   '  cli watch follows <performer> <target> [--every <seconds>] [--times <n>] [--source <name>]',
   '  cli link start <handle-or-url> [--verification-account <handle>]...',
   '  cli link verify <claim-id>',
@@ -126,6 +128,8 @@ const parse = (argv: readonly string[]) => {
         every: { type: 'string' },
         times: { type: 'string' },
         name: { type: 'string' },
+        follows: { type: 'string', multiple: true, default: [] },
+        liked: { type: 'string', multiple: true, default: [] },
       },
     });
   } catch (error) {
@@ -143,6 +147,8 @@ const runDemo = ({ env, verifier, attempts }: Run, demo: Demo) => {
       return followsCommand(verifier, attempts, demo.performer, demo.target);
     case 'liked':
       return likedCommand(verifier, attempts, demo.performer, demo.content);
+    case 'recheck':
+      return recheckCommand(verifier, attempts, demo.performer, demo.follows, demo.liked);
     case 'watch':
       return watchFollows(
         verifier,
@@ -244,6 +250,7 @@ const listCheckOf = (command: Command, choice: SourceChoice): ListCheck | undefi
   switch (command.demo.command) {
     case 'follows':
     case 'watch':
+    case 'recheck':
       return 'follows';
     case 'liked':
       return 'liked';
