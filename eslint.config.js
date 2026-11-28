@@ -76,6 +76,8 @@ export default defineConfig(
                 to: {
                   module: {
                     source: [
+                      '@engagement-exchange/ledger',
+                      '@engagement-exchange/social-accounts',
                       '@engagement-exchange/verification',
                       '@engagement-exchange/verification/testing',
                     ],
@@ -86,7 +88,11 @@ export default defineConfig(
             {
               from: { element: { type: 'domain' } },
               allow: {
-                to: { module: { source: '@engagement-exchange/verification' } },
+                to: {
+                  module: {
+                    source: ['@engagement-exchange/ledger', '@engagement-exchange/verification'],
+                  },
+                },
                 dependency: { kind: 'type' },
               },
             },
@@ -129,6 +135,7 @@ export default defineConfig(
                         'vitest',
                         'fast-check',
                         'undici',
+                        '@engagement-exchange/ledger',
                         '@engagement-exchange/verification',
                         '@engagement-exchange/verification/testing',
                       ],
@@ -238,6 +245,9 @@ export default defineConfig(
                       source: [
                         '@engagement-exchange/contracts',
                         '@engagement-exchange/db',
+                        '@engagement-exchange/exchange',
+                        '@engagement-exchange/ledger',
+                        '@engagement-exchange/payments',
                         '@engagement-exchange/social-accounts',
                         '@engagement-exchange/verification',
                         '@fastify/rate-limit',
