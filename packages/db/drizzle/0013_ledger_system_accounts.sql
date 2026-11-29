@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "ledger_accounts_system_unique" ON "ledger_accounts" USING btree ("kind") WHERE "ledger_accounts"."kind" in ('platform_revenue', 'promo_pool');

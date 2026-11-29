@@ -65,6 +65,9 @@ export const ledgerAccounts = pgTable(
     uniqueIndex('ledger_accounts_escrow_unique')
       .on(table.kind, table.campaignId)
       .where(sql`${table.campaignId} is not null`),
+    uniqueIndex('ledger_accounts_system_unique')
+      .on(table.kind)
+      .where(sql`${table.kind} in ('platform_revenue', 'promo_pool')`),
     uniqueIndex('ledger_accounts_provider_unique')
       .on(table.kind, table.provider)
       .where(sql`${table.provider} is not null`),
