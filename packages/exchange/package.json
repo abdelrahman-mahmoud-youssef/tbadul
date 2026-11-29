@@ -20,6 +20,7 @@
     "@engagement-exchange/verification": "workspace:*"
   },
   "devDependencies": {
+    "fast-check": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }
