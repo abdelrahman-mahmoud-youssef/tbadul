@@ -1,5 +1,5 @@
 import { relations, sql } from 'drizzle-orm';
-import { pgTable, text, timestamp, boolean, uuid, index } from 'drizzle-orm/pg-core';
+import { pgTable, text, timestamp, boolean, integer, uuid, index } from 'drizzle-orm/pg-core';
 
 export const auth_users = pgTable('auth_users', {
   id: uuid('id')
@@ -18,6 +18,7 @@ export const auth_users = pgTable('auth_users', {
   banned: boolean('banned').default(false),
   banReason: text('ban_reason'),
   banExpires: timestamp('ban_expires'),
+  twoFactorEnabled: boolean('two_factor_enabled').default(false),
 });
 
 export const auth_sessions = pgTable(
@@ -86,9 +87,31 @@ export const auth_verifications = pgTable(
   (table) => [index('auth_verifications_identifier_idx').on(table.identifier)],
 );
 
+export const auth_two_factors = pgTable(
+  'auth_two_factors',
+  {
+    id: uuid('id')
+      .default(sql`pg_catalog.gen_random_uuid()`)
+      .primaryKey(),
+    secret: text('secret').notNull(),
+    backupCodes: text('backup_codes').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => auth_users.id, { onDelete: 'cascade' }),
+    verified: boolean('verified').default(true),
+    failedVerificationCount: integer('failed_verification_count').default(0),
+    lockedUntil: timestamp('locked_until'),
+  },
+  (table) => [
+    index('auth_two_factors_secret_idx').on(table.secret),
+    index('auth_two_factors_userId_idx').on(table.userId),
+  ],
+);
+
 export const auth_usersRelations = relations(auth_users, ({ many }) => ({
   auth_sessionss: many(auth_sessions),
   auth_accountss: many(auth_accounts),
+  auth_two_factorss: many(auth_two_factors),
 }));
 
 export const auth_sessionsRelations = relations(auth_sessions, ({ one }) => ({
@@ -101,6 +124,13 @@ export const auth_sessionsRelations = relations(auth_sessions, ({ one }) => ({
 export const auth_accountsRelations = relations(auth_accounts, ({ one }) => ({
   auth_users: one(auth_users, {
     fields: [auth_accounts.userId],
+    references: [auth_users.id],
+  }),
+}));
+
+export const auth_two_factorsRelations = relations(auth_two_factors, ({ one }) => ({
+  auth_users: one(auth_users, {
+    fields: [auth_two_factors.userId],
     references: [auth_users.id],
   }),
 }));

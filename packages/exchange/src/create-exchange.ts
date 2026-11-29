@@ -16,6 +16,8 @@ import {
   drizzleTaskReader,
   drizzleTaskStore,
 } from './adapters/tasks/drizzle-task-repository.ts';
+import { drizzleTrustStore } from './adapters/trust/drizzle-trust-store.ts';
+import { drizzleUserDirectory } from './adapters/trust/drizzle-user-directory.ts';
 import { drizzleWalletReader } from './adapters/wallet/drizzle-wallet-reader.ts';
 import { createCampaignWith, editCampaignWith } from './application/campaigns/create-campaign.ts';
 import type { CampaignDeps } from './application/campaigns/deps.ts';
@@ -31,6 +33,7 @@ import {
 } from './application/tasks/manage-reservations.ts';
 import { reserveTaskWith } from './application/tasks/reserve-task.ts';
 import { submitTaskWith } from './application/tasks/submit-task.ts';
+import { trustWith, type TrustPolicy } from './application/trust/trust.ts';
 import type { PricingRule } from './domain/campaigns/pricing.ts';
 import type { Random } from './domain/holds/plan.ts';
 import type { ExchangeVerifier } from './ports/verifier.ts';
@@ -38,6 +41,7 @@ import type { ExchangeVerifier } from './ports/verifier.ts';
 export interface ExchangeConfig {
   readonly pricing: PricingRule;
   readonly tasks: TaskPolicy;
+  readonly trust: TrustPolicy;
 }
 
 export interface ExchangeDeps {
@@ -114,6 +118,12 @@ export const createExchange = (config: ExchangeConfig, deps: ExchangeDeps) => {
       cancel: cancelReservationWith(taskDeps),
       sweep: sweepReservationsWith(taskDeps),
     },
+    trust: trustWith({
+      unitOfWork: drizzleUnitOfWork(db, (tx: Transaction) => ({ trust: drizzleTrustStore(tx) })),
+      clock,
+      policy: config.trust,
+    }),
+    users: drizzleUserDirectory(db),
     wallet: drizzleWalletReader(db),
     openWork: drizzleOpenTaskWork(db),
   };

@@ -6,6 +6,7 @@ import {
   createDatabase,
   holds,
   ledgerEntries,
+  ledgerPostings,
   linkedAccounts,
   platformAccounts,
   taskChecks,
@@ -40,6 +41,8 @@ import {
 } from './application/tasks/manage-reservations.ts';
 import { reserveTaskWith } from './application/tasks/reserve-task.ts';
 import { submitTaskWith } from './application/tasks/submit-task.ts';
+import { trustWith } from './application/trust/trust.ts';
+import { drizzleTrustStore } from './adapters/trust/drizzle-trust-store.ts';
 import type { ExchangeVerifier } from './ports/verifier.ts';
 
 type Answer = 'verified' | 'not_following' | 'private' | 'not_found' | 'source_error';
@@ -416,5 +419,98 @@ describe.skipIf(databaseUrl === null)('tasks on PostgreSQL', () => {
     const taken = reserved.filter((result) => result.ok).length;
     await expect(slotsTaken(targetId)).resolves.toBe(taken);
     expect((await escrowOf(campaignId)).minor).toBe(600n * BigInt(taken));
+  });
+
+  const trust = () =>
+    trustWith({
+      unitOfWork: drizzleUnitOfWork(db, (tx: Transaction) => ({ trust: drizzleTrustStore(tx) })),
+      clock,
+      policy: { freezeThreshold: 3, strikeWindowMs: 30 * 86_400_000 },
+    });
+
+  const reservationsOf = async (count: number) => {
+    const { targetId } = await fundedTarget(count + 1);
+    const p = await performer();
+    const ids: string[] = [];
+    for (let index = 0; index < count; index += 1) {
+      const other = await fundedTarget(1);
+      const reserved = await reserveTaskWith(deps)({
+        userId: p.userId,
+        targetId: index === 0 ? targetId : other.targetId,
+        linkedAccountId: p.linkedAccountId,
+      });
+      if (!reserved.ok) throw new Error(JSON.stringify(reserved.error));
+      ids.push(reserved.value.id);
+    }
+    return { userId: p.userId, ids };
+  };
+
+  it('freezes withdrawals once when three strikes land in the window at the same time', async () => {
+    defaultAnswer = 'not_following';
+    const { userId, ids } = await reservationsOf(3);
+
+    const results = await Promise.all(
+      ids.map((reservationId) =>
+        trust().recordStrike({
+          userId,
+          reservationId,
+          reason: 'unfollowed_after_hold',
+          taskCheckId: null,
+        }),
+      ),
+    );
+
+    expect(results.filter((result) => result.frozen)).toHaveLength(1);
+    await expect(trust().summary(userId)).resolves.toMatchObject({
+      strikes: [{}, {}, {}],
+      freeze: { reason: 'strikes_in_window' },
+    });
+  });
+
+  it('records one strike per violation and does not count strikes outside the window', async () => {
+    const { userId, ids } = await reservationsOf(3);
+    const [first = '', second = '', third = ''] = ids;
+    const strike = (reservationId: string) =>
+      trust().recordStrike({ userId, reservationId, reason: 'admin', taskCheckId: null });
+
+    await strike(first);
+    await expect(strike(first)).resolves.toEqual({ recorded: false, frozen: false });
+    await strike(second);
+    clock.advance(31 * 86_400_000);
+    await expect(strike(third)).resolves.toEqual({ recorded: true, frozen: false });
+    await expect(trust().summary(userId)).resolves.toMatchObject({ freeze: undefined });
+  });
+
+  it('credits a wallet once per reference with the actor and memo, and lifts a freeze', async () => {
+    const userId = await newUser();
+    const adminId = await newUser();
+    const reference = randomUUID();
+    const credit = {
+      reference,
+      userId,
+      amountMinor: 25_000n,
+      memo: 'bank transfer 42',
+      actorUserId: adminId,
+    };
+
+    const [first, again] = [await trust().credit(credit), await trust().credit(credit)];
+    await trust().freeze(userId, 'review');
+    const lifted = await trust().lift(userId, adminId);
+
+    expect(first).toMatchObject({ ok: true });
+    expect(again).toEqual(first);
+    await expect(
+      drizzleLedger(db).balanceOf({ kind: 'user_wallet', userId }, 'EGP'),
+    ).resolves.toMatchObject({ minor: 25_000n });
+    const [entry] = (await db.select().from(ledgerEntries)).filter(
+      (row) => row.idempotencyKey === `adjust:${reference}`,
+    );
+    expect(entry).toMatchObject({ actorUserId: adminId, memo: { note: 'bank transfer 42' } });
+    const legs = (await db.select().from(ledgerPostings)).filter(
+      (row) => row.entryId === entry?.id,
+    );
+    expect(legs.reduce((sum, leg) => sum + leg.amount, 0n)).toBe(0n);
+    expect(lifted).toBe(true);
+    await expect(trust().summary(userId)).resolves.toMatchObject({ freeze: undefined });
   });
 });

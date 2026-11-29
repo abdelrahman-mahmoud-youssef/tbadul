@@ -106,6 +106,13 @@
       "when": 1795961360705,
       "tag": "0014_slots_total_may_reach_zero",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1795972092294,
+      "tag": "0015_two_factor",
+      "breakpoints": true
     }
   ]
 }

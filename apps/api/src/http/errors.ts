@@ -54,6 +54,7 @@ const statusOf: Readonly<Record<ErrorCode, number>> = {
   conflict: 409,
   unauthorized: 401,
   forbidden: 403,
+  two_factor_required: 403,
   validation_failed: 400,
   rate_limited: 429,
   not_found: 404,

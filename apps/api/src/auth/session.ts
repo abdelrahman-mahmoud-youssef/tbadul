@@ -20,6 +20,7 @@ export interface Principal {
   readonly role: UserRole;
   readonly email: string;
   readonly name: string;
+  readonly twoFactor: boolean;
 }
 
 declare module 'fastify' {
@@ -62,6 +63,7 @@ export class SessionGuard implements CanActivate {
       role: user.role === 'admin' ? 'admin' : 'user',
       email: user.email,
       name: user.name,
+      twoFactor: user.twoFactorEnabled === true,
     };
     return true;
   }
@@ -78,6 +80,16 @@ export class AdminGuard implements CanActivate {
     if (principalOf(requestOf(context)).role !== 'admin') {
       throw new ApiError({ code: 'forbidden' });
     }
+    return true;
+  }
+}
+
+@Injectable()
+export class TwoFactorAdminGuard implements CanActivate {
+  canActivate(context: ExecutionContext): boolean {
+    const principal = principalOf(requestOf(context));
+    if (principal.role !== 'admin') throw new ApiError({ code: 'forbidden' });
+    if (!principal.twoFactor) throw new ApiError({ code: 'two_factor_required' });
     return true;
   }
 }

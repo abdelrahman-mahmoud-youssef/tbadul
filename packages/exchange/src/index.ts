@@ -94,3 +94,9 @@ export {
   type ExchangeConfig,
   type ExchangeDeps,
 } from './create-exchange.ts';
+export {
+  type CreditError,
+  type ManualCredit,
+  type TrustPolicy,
+} from './application/trust/trust.ts';
+export type { Freeze, Strike, StrikeReason } from './ports/trust/trust-store.ts';

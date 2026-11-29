@@ -168,6 +168,7 @@ describe.skipIf(databaseUrl === null)('database schema', () => {
         'account_claims',
         'auth_accounts',
         'auth_sessions',
+        'auth_two_factors',
         'auth_users',
         'auth_verifications',
         'campaign_targets',

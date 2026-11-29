@@ -6,6 +6,7 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { createApp, type LogDestination } from '../app.ts';
+import { totpCode } from './totp.ts';
 import type { Api } from '../core/compose.ts';
 import {
   createWorld,
@@ -77,6 +78,7 @@ export const parsed = <T>(schema: z.ZodType<T>, reply: Reply): T => schema.parse
 export interface User {
   readonly email: string;
   readonly cookie: string;
+  readonly totpURI?: string;
 }
 
 const sessionCookie = (setCookie: string | string[] | undefined): string => {
@@ -156,4 +158,21 @@ export const credit = async (test: TestApi, user: User, minor: bigint): Promise<
     ],
   });
   return userId;
+};
+
+export const enableTwoFactor = async (test: TestApi, user: User): Promise<User> => {
+  const enabled = await call(test.app, 'POST', '/api/auth/two-factor/enable', {
+    cookie: user.cookie,
+    body: { password: 'correct horse battery staple' },
+  });
+  const { totpURI } = enabled.body as { totpURI: string };
+  const verified = await test.app.inject({
+    method: 'POST',
+    url: '/api/auth/two-factor/verify-totp',
+    headers: { origin: webOrigin, cookie: user.cookie, 'content-type': 'application/json' },
+    payload: { code: totpCode(totpURI) },
+  });
+  if (verified.statusCode !== 200)
+    throw new Error(`verify-totp answered ${String(verified.statusCode)}`);
+  return { ...user, cookie: sessionCookie(verified.headers['set-cookie']), totpURI };
 };

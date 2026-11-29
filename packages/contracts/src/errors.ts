@@ -50,6 +50,7 @@ export const apiError = z.discriminatedUnion('code', [
   bare('conflict'),
   bare('unauthorized'),
   bare('forbidden'),
+  bare('two_factor_required'),
   detailed('validation_failed', {
     issues: z.array(
       z.object({ path: z.array(z.union([z.string(), z.number()])), code: z.string() }),
@@ -100,6 +101,7 @@ export const errorCode = z.enum([
   'conflict',
   'unauthorized',
   'forbidden',
+  'two_factor_required',
   'validation_failed',
   'rate_limited',
   'not_found',

@@ -35,6 +35,7 @@ export const userExchangeSummary = z.object({
 export type UserExchangeSummary = z.infer<typeof userExchangeSummary>;
 
 export const adjustmentRequest = z.object({
+  reference: z.uuid(),
   userId: z.uuid(),
   amountMinor: signedMinorAmount,
   memo: reason,
@@ -62,3 +63,12 @@ export const opsResponse = z.object({
 export type OpsResponse = z.infer<typeof opsResponse>;
 
 export const adminUserParam = z.uuid();
+
+export const adminUserQuery = z.object({ email: z.email() });
+export type AdminUserQuery = z.infer<typeof adminUserQuery>;
+
+export const adminUser = z.object({ id: z.uuid(), email: z.email(), name: z.string() });
+export type AdminUser = z.infer<typeof adminUser>;
+
+export const adminUserResponse = z.object({ user: adminUser });
+export type AdminUserResponse = z.infer<typeof adminUserResponse>;

@@ -1,6 +1,7 @@
 import type { Exchange } from '@engagement-exchange/exchange';
 import { Module, type DynamicModule } from '@nestjs/common';
 import { CampaignsController } from './campaigns.controller.ts';
+import { ExchangeAdminController } from './exchange-admin.controller.ts';
 import { EXCHANGE } from './exchange.token.ts';
 import { WalletController } from './wallet.controller.ts';
 
@@ -9,7 +10,7 @@ export class ExchangeModule {
   static with(exchange: Exchange): DynamicModule {
     return {
       module: ExchangeModule,
-      controllers: [CampaignsController, WalletController],
+      controllers: [CampaignsController, WalletController, ExchangeAdminController],
       providers: [{ provide: EXCHANGE, useValue: exchange }],
     };
   }

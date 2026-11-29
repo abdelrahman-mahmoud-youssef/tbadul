@@ -17,7 +17,9 @@ const me = {
     email: 'performer@example.test',
     name: 'Performer',
     role: 'user',
+    twoFactor: false,
   },
+  exchange: false,
 };
 
 describe('apiRequest', () => {

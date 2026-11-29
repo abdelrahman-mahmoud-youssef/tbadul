@@ -36,6 +36,10 @@ export const exchangeConfig = (env: Env): ExchangeConfig => ({
       minGapMs: env.RECHECK_MIN_GAP_HOURS * hourMs,
     },
   },
+  trust: {
+    freezeThreshold: env.STRIKE_FREEZE_THRESHOLD,
+    strikeWindowMs: env.STRIKE_WINDOW_DAYS * dayMs,
+  },
 });
 
 export interface ExchangeParts {

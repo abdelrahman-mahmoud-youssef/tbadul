@@ -3,7 +3,14 @@ import { claim } from './claims.ts';
 import { isoTime, platform, userRole } from './vocabulary.ts';
 
 export const meResponse = z.object({
-  user: z.object({ id: z.uuid(), email: z.email(), name: z.string(), role: userRole }),
+  user: z.object({
+    id: z.uuid(),
+    email: z.email(),
+    name: z.string(),
+    role: userRole,
+    twoFactor: z.boolean(),
+  }),
+  exchange: z.boolean(),
 });
 export type MeResponse = z.infer<typeof meResponse>;
 
