@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatRemaining, useCooldown } from './use-cooldown';
+import { formatRemaining, useCooldown } from '@/lib/use-cooldown';
 
 describe('useCooldown', () => {
   beforeEach(() => {

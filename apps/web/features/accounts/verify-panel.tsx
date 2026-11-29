@@ -7,8 +7,8 @@ import { useErrorCopy } from '@/components/states/error-copy';
 import { Button } from '@/components/ui/button';
 import { ApiRequestError, isTimeout } from '@/lib/api-error';
 import { formatDateTime } from '@/lib/format';
-import { formatRemaining, useCooldown } from './use-cooldown';
-import { useSlowHint } from './use-slow-hint';
+import { formatRemaining, useCooldown } from '@/lib/use-cooldown';
+import { useSlowHint } from '@/lib/use-slow-hint';
 
 type Notice =
   | 'not_following'

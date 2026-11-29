@@ -7,7 +7,7 @@ import { useId, useState, useTransition, type SubmitEvent } from 'react';
 import { useErrorCopy } from '@/components/states/error-copy';
 import { Button } from '@/components/ui/button';
 import { ApiRequestError, isTimeout } from '@/lib/api-error';
-import { useSlowHint } from './use-slow-hint';
+import { useSlowHint } from '@/lib/use-slow-hint';
 
 export interface LinkStartCopy {
   readonly label: string;
