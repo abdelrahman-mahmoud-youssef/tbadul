@@ -134,6 +134,7 @@ export const holds = pgTable(
     resolvedAt: timestamptz('resolved_at'),
     resolutionReason: text('resolution_reason', { enum: resolutionReasons }),
     version: integer('version').notNull().default(0),
+    spotCheckAt: timestamptz('spot_check_at'),
   },
   (table) => [
     unique('holds_reservation_unique').on(table.reservationId),
@@ -145,6 +146,9 @@ export const holds = pgTable(
       .on(table.nextCheckAt)
       .where(sql`${table.state} = 'holding'`),
     index('holds_performer_state_idx').on(table.performerPlatformAccountId, table.state),
+    index('holds_spot_due_idx')
+      .on(table.spotCheckAt)
+      .where(sql`${table.spotCheckAt} is not null`),
   ],
 );
 

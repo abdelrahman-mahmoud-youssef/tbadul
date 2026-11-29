@@ -1,0 +1,2 @@
+ALTER TABLE "holds" ADD COLUMN "spot_check_at" timestamp with time zone;--> statement-breakpoint
+CREATE INDEX "holds_spot_due_idx" ON "holds" USING btree ("spot_check_at") WHERE "holds"."spot_check_at" is not null;
