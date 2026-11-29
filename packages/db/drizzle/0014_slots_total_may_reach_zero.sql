@@ -1,0 +1,2 @@
+ALTER TABLE "campaign_targets" DROP CONSTRAINT "campaign_targets_slots_bounds";--> statement-breakpoint
+ALTER TABLE "campaign_targets" ADD CONSTRAINT "campaign_targets_slots_bounds" CHECK ("campaign_targets"."slots_total" >= 0 and "campaign_targets"."slots_taken" >= 0 and "campaign_targets"."slots_taken" <= "campaign_targets"."slots_total");

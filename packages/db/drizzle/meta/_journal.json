@@ -99,6 +99,13 @@
       "when": 1795960997580,
       "tag": "0013_ledger_system_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795961360705,
+      "tag": "0014_slots_total_may_reach_zero",
+      "breakpoints": true
     }
   ]
 }

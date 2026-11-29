@@ -91,7 +91,7 @@ export const campaignTargets = pgTable(
     check('campaign_targets_platform_check', oneOf(table.platform, platforms)),
     check(
       'campaign_targets_slots_bounds',
-      sql`${table.slotsTotal} > 0 and ${table.slotsTaken} >= 0 and ${table.slotsTaken} <= ${table.slotsTotal}`,
+      sql`${table.slotsTotal} >= 0 and ${table.slotsTaken} >= 0 and ${table.slotsTaken} <= ${table.slotsTotal}`,
     ),
     check(
       'campaign_targets_amounts',
