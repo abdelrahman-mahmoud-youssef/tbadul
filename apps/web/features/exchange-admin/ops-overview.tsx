@@ -13,6 +13,21 @@ export async function OpsOverview() {
   if (!read.ok) return <TwoFactorRequired />;
   const { queueDepth, rechecks, budgets, invariantRun } = read.value;
   const outcomes = Object.entries(rechecks).sort(([a], [b]) => a.localeCompare(b));
+  const words: Readonly<Record<string, string>> = {
+    recheck: t('purposes.recheck'),
+    gate: t('purposes.gate'),
+    spot: t('purposes.spot'),
+    verified: t('outcomes.verified'),
+    not_following: t('outcomes.not_following'),
+    private: t('outcomes.private'),
+    not_found: t('outcomes.not_found'),
+    inconclusive: t('outcomes.inconclusive'),
+  };
+  const labelOf = (key: string): string =>
+    key
+      .split('.')
+      .map((part) => words[part] ?? part)
+      .join(' · ');
 
   return (
     <div className="flex flex-col gap-6">
@@ -47,7 +62,7 @@ export async function OpsOverview() {
           <ul className="flex flex-col divide-y divide-border">
             {outcomes.map(([outcome, total]) => (
               <li key={outcome} className="flex justify-between gap-3 py-2">
-                <span dir="ltr">{outcome}</span>
+                <span>{labelOf(outcome)}</span>
                 <span className="font-bold">{formatNumber(total)}</span>
               </li>
             ))}

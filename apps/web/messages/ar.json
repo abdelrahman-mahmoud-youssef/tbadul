@@ -550,6 +550,18 @@
     "invariantsTitle": "فحص اتزان الدفاتر",
     "invariantsNever": "لم يُشغَّل الفحص بعد.",
     "invariantsOk": "سليم عند {date}.",
-    "invariantsFailed": "وُجد خلل عند {date}. راجع السجلات."
+    "invariantsFailed": "وُجد خلل عند {date}. راجع السجلات.",
+    "purposes": {
+      "recheck": "فحص أثناء المراجعة",
+      "gate": "الفحص الأخير",
+      "spot": "فحص عشوائي بعد الدفع"
+    },
+    "outcomes": {
+      "verified": "منفّذة",
+      "not_following": "غير منفّذة (مؤكَّد)",
+      "private": "قائمة مخفية",
+      "not_found": "الحساب غير موجود",
+      "inconclusive": "غير حاسمة"
+    }
   }
 }
