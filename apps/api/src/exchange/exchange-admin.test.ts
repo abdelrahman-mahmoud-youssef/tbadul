@@ -1,7 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import {
   adjustmentResponse,
+  adminCampaignPage,
+  adminCampaignResponse,
   adminUserResponse,
+  campaignResponse,
+  opsResponse,
   errorEnvelope,
   userExchangeSummary,
   walletResponse,
@@ -9,6 +13,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   call,
+  credit,
   databaseUrl,
   enableTwoFactor,
   parsed,
@@ -16,6 +21,7 @@ import {
   signUpAdmin,
   startApi,
   type TestApi,
+  uniqueHandle,
   type User,
 } from '../testing/harness.ts';
 
@@ -106,5 +112,54 @@ describe.skipIf(databaseUrl === null)('exchange administration', () => {
     expect(parsed(userExchangeSummary, frozen).freeze?.reason).toBe('review');
     expect(errorOf(payout).code).toBe('withdrawals_frozen');
     expect(parsed(userExchangeSummary, lifted).freeze).toBeUndefined();
+  });
+
+  it('lists every advertiser campaign, suspends and lifts one, and reports operations', async () => {
+    admin = await enableTwoFactor(test, admin);
+    await credit(test, member, 6_000n);
+    const created = parsed(
+      campaignResponse,
+      await call(test.app, 'POST', '/api/campaigns', {
+        cookie: member.cookie,
+        body: {
+          platform: 'tiktok',
+          title: 'Grow my account',
+          targets: [
+            { kind: 'follow', account: uniqueHandle('brand'), slots: 10, rewardMinor: '500' },
+          ],
+        },
+      }),
+    ).campaign;
+    await call(test.app, 'POST', `/api/campaigns/${created.id}/fund`, { cookie: member.cookie });
+
+    const listed = parsed(
+      adminCampaignPage,
+      await call(test.app, 'GET', '/api/admin/campaigns?state=active', { cookie: admin.cookie }),
+    );
+    const suspended = await call(test.app, 'POST', `/api/admin/campaigns/${created.id}/suspend`, {
+      cookie: admin.cookie,
+      body: { reason: 'misleading title' },
+    });
+    const again = await call(test.app, 'POST', `/api/admin/campaigns/${created.id}/suspend`, {
+      cookie: admin.cookie,
+      body: { reason: 'misleading title' },
+    });
+    const lifted = await call(test.app, 'POST', `/api/admin/campaigns/${created.id}/unsuspend`, {
+      cookie: admin.cookie,
+    });
+    const ops = parsed(
+      opsResponse,
+      await call(test.app, 'GET', '/api/admin/ops', { cookie: admin.cookie }),
+    );
+    const asMember = await call(test.app, 'GET', '/api/admin/campaigns', {
+      cookie: member.cookie,
+    });
+
+    expect(listed.items.map((item) => item.campaign.id)).toContain(created.id);
+    expect(parsed(adminCampaignResponse, suspended).campaign.state).toBe('suspended');
+    expect(errorOf(again).code).toBe('campaign_invalid_state');
+    expect(parsed(adminCampaignResponse, lifted).campaign.state).toBe('active');
+    expect(ops).toMatchObject({ queueDepth: 0, rechecks: {} });
+    expect(asMember.status).toBe(403);
   });
 });

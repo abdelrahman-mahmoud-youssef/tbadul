@@ -37,7 +37,7 @@ import { Caller, type Principal } from '../auth/session.ts';
 import { RateLimited } from '../http/rate-limit.ts';
 import { campaignFailure } from './failures.ts';
 import { EXCHANGE } from './exchange.token.ts';
-import { money, nextCursor, presentCampaign, presentHold, presentWallet } from './present.ts';
+import { money, nextCursor, presentHold, presentWallet, presentWithProgress } from './present.ts';
 
 const targetsOf = (body: CampaignRequest): readonly TargetRequest[] =>
   body.targets.map((target) => {
@@ -65,12 +65,8 @@ export class CampaignsController {
     this.exchange = exchange;
   }
 
-  private async present(campaign: Campaign) {
-    const [progress, handles] = await Promise.all([
-      this.exchange.campaigns.progress(campaign.id),
-      this.exchange.campaigns.handles(campaign.id),
-    ]);
-    return presentCampaign(campaign, { progress, handles });
+  private present(campaign: Campaign) {
+    return presentWithProgress(this.exchange, campaign);
   }
 
   private async owned(id: string, caller: Principal): Promise<Campaign> {

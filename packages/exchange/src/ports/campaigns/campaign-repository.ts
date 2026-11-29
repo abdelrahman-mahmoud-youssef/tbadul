@@ -6,7 +6,7 @@ import type {
 } from '../../domain/campaigns/campaign.ts';
 
 export interface CampaignListFilter {
-  readonly advertiserUserId: string;
+  readonly advertiserUserId?: string;
   readonly state?: CampaignState;
   readonly limit: number;
   readonly before?: string;

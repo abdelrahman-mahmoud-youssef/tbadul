@@ -10,6 +10,7 @@ import {
   drizzlePlatformAccountIds,
 } from './adapters/campaigns/drizzle-campaign-insights.ts';
 import { drizzleUnitOfWork } from './adapters/drizzle-unit-of-work.ts';
+import { drizzleOpsReader } from './adapters/ops/drizzle-ops-reader.ts';
 import {
   drizzleHoldReader,
   drizzleHoldRepository,
@@ -158,6 +159,7 @@ export const createExchange = (config: ExchangeConfig, deps: ExchangeDeps) => {
       }),
     },
     trust,
+    ops: drizzleOpsReader(db),
     users: drizzleUserDirectory(db),
     wallet: drizzleWalletReader(db),
     openWork: drizzleOpenTaskWork(db),

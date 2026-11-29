@@ -29,11 +29,14 @@ import {
   type MeasurementSink,
   type Result,
   type SourceOrders,
+  type SpendLedger,
 } from '@engagement-exchange/verification';
 import { createAuth, type Auth } from '../auth/auth.ts';
 import type { Exchange } from '@engagement-exchange/exchange';
 import { composeExchange } from './compose-exchange.ts';
 import type { Env } from './config.ts';
+
+export type SourceBudgets = readonly (readonly [KnownSourceName, DailyBudget])[];
 
 export type Warn = (fields: Record<string, unknown>, message: string) => void;
 
@@ -51,6 +54,8 @@ export interface Api {
   readonly fallbacks: FallbackCounter;
   readonly sources: SourcePlan;
   readonly exchange: Exchange | undefined;
+  readonly budgets: SourceBudgets;
+  readonly spend: SpendLedger;
 }
 
 export interface ApiParts {
@@ -75,7 +80,7 @@ const configuredOrders = (env: Env): SourceOrders => ({
     defaultSourceOrders.liked,
 });
 
-const dailyBudgets = (env: Env, sources: AssembledSources): Record<string, DailyBudget> => {
+const dailyBudgets = (env: Env, sources: AssembledSources): SourceBudgets => {
   const configured: [KnownSourceName, DailyBudget | undefined][] = [
     [
       'ensemble',
@@ -102,17 +107,12 @@ const dailyBudgets = (env: Env, sources: AssembledSources): Record<string, Daily
         : { unit: 'request', daily: env.LAMATOK_DAILY_REQUESTS },
     ],
   ];
-  return Object.fromEntries(
-    configured
-      .filter(
-        (entry): entry is [KnownSourceName, DailyBudget] =>
-          entry[1] !== undefined && sources.has(entry[0]),
-      )
-      .map(([name, budget]) => [
-        name,
-        { ...budget, interactiveShare: 1 - env.RECHECK_BUDGET_SHARE },
-      ]),
-  );
+  return configured
+    .filter(
+      (entry): entry is [KnownSourceName, DailyBudget] =>
+        entry[1] !== undefined && sources.has(entry[0]),
+    )
+    .map(([name, budget]) => [name, { ...budget, interactiveShare: 1 - env.RECHECK_BUDGET_SHARE }]);
 };
 
 const assembled = (env: Env): AssembledSources =>
@@ -148,6 +148,8 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
   const database = createDatabase(env.DATABASE_URL);
   const fallbacks = fallbackCounter();
   const clock = parts.clock;
+  const budgets = dailyBudgets(env, sources);
+  const spend = drizzleSpendLedger(database.db);
   const verifier = createVerifier(
     {
       order: {
@@ -159,7 +161,7 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
       pageCap,
       confirmNotFollowing: env.VERIFICATION_CONFIRM_NOT_FOLLOWING,
       confirmNotFound: env.VERIFICATION_CONFIRM_NOT_FOUND,
-      budgets: dailyBudgets(env, sources),
+      budgets: Object.fromEntries(budgets),
       concurrency: Object.fromEntries(
         [...sources.keys()].map((name) => [
           name,
@@ -171,7 +173,7 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
       sources: [...sources.values()],
       measurements: allSinks(checkLogSink(database, env, warn), fallbacks),
       profileCache: drizzleProfileCache(database.db),
-      spendLedger: drizzleSpendLedger(database.db),
+      spendLedger: spend,
       onBudgetReached: (source, day) => {
         warn({ source, day }, 'source reached its daily budget: skipped until the next UTC day');
       },
@@ -210,5 +212,7 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
     fallbacks,
     sources: { configured: [...sources.keys()], leftOut, orders },
     exchange,
+    budgets,
+    spend,
   });
 };

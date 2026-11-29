@@ -9,6 +9,7 @@ import type {
 import {
   budgetOf,
   type Campaign,
+  type Exchange,
   type Hold,
   type ReservationView,
   type StatementLine,
@@ -122,4 +123,15 @@ export const nextCursor = (
 ): { nextCursor?: string } => {
   const last = items.at(-1);
   return items.length === limit && last !== undefined ? { nextCursor: last.id } : {};
+};
+
+export const presentWithProgress = async (
+  exchange: Exchange,
+  campaign: Campaign,
+): Promise<CampaignBody> => {
+  const [progress, handles] = await Promise.all([
+    exchange.campaigns.progress(campaign.id),
+    exchange.campaigns.handles(campaign.id),
+  ]);
+  return presentCampaign(campaign, { progress, handles });
 };

@@ -1,4 +1,13 @@
 import {
+  adminCampaignPage,
+  adminCampaignQuery,
+  adminCampaignResponse,
+  campaignIdParam,
+  opsResponse,
+  type AdminCampaignPage,
+  type AdminCampaignQuery,
+  type AdminCampaignResponse,
+  type OpsResponse,
   adjustmentRequest,
   adjustmentResponse,
   adminUserParam,
@@ -13,7 +22,9 @@ import {
   type ReasonRequest,
   type UserExchangeSummary,
 } from '@engagement-exchange/contracts';
-import type { Exchange } from '@engagement-exchange/exchange';
+import type { Campaign, Exchange } from '@engagement-exchange/exchange';
+import type { CampaignError } from '@engagement-exchange/exchange';
+import type { Result } from '@engagement-exchange/verification';
 import {
   Body,
   Controller,
@@ -27,18 +38,98 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Caller, TwoFactorAdminGuard, type Principal } from '../auth/session.ts';
+import type { Api } from '../core/compose.ts';
+import { API } from '../core/tokens.ts';
 import { ApiError, iso } from '../http/errors.ts';
 import { RateLimited } from '../http/rate-limit.ts';
 import { EXCHANGE } from './exchange.token.ts';
-import { presentWallet } from './present.ts';
+import { campaignFailure } from './failures.ts';
+import { nextCursor, presentWallet, presentWithProgress } from './present.ts';
 
 @Controller('admin')
 @UseGuards(TwoFactorAdminGuard)
 export class ExchangeAdminController {
   private readonly exchange: Exchange;
+  private readonly api: Api;
 
-  constructor(@Inject(EXCHANGE) exchange: Exchange) {
+  constructor(@Inject(EXCHANGE) exchange: Exchange, @Inject(API) api: Api) {
     this.exchange = exchange;
+    this.api = api;
+  }
+
+  private async moderated(
+    changed: Result<Campaign, CampaignError>,
+  ): Promise<AdminCampaignResponse> {
+    if (!changed.ok) throw campaignFailure(changed.error);
+    return { campaign: await presentWithProgress(this.exchange, changed.value) };
+  }
+
+  @Get('campaigns')
+  @SerializeOptions({ schema: adminCampaignPage })
+  async campaigns(
+    @Query({ schema: adminCampaignQuery }) query: AdminCampaignQuery,
+  ): Promise<AdminCampaignPage> {
+    const campaigns = await this.exchange.campaigns.list({
+      limit: query.limit,
+      ...(query.state !== undefined && { state: query.state }),
+      ...(query.cursor !== undefined && { before: query.cursor }),
+    });
+    return {
+      items: await Promise.all(
+        campaigns.map(async (campaign) => ({
+          campaign: await presentWithProgress(this.exchange, campaign),
+          advertiserUserId: campaign.advertiserUserId,
+        })),
+      ),
+      ...nextCursor(campaigns, query.limit),
+    };
+  }
+
+  @Post('campaigns/:id/suspend')
+  @HttpCode(200)
+  @RateLimited('admin-moderation')
+  @SerializeOptions({ schema: adminCampaignResponse })
+  async suspend(
+    @Param('id', { schema: campaignIdParam }) id: string,
+    @Body({ schema: reasonRequest }) body: ReasonRequest,
+  ): Promise<AdminCampaignResponse> {
+    return this.moderated(await this.exchange.campaigns.suspend(id, body.reason));
+  }
+
+  @Post('campaigns/:id/unsuspend')
+  @HttpCode(200)
+  @RateLimited('admin-moderation')
+  @SerializeOptions({ schema: adminCampaignResponse })
+  async unsuspend(
+    @Param('id', { schema: campaignIdParam }) id: string,
+  ): Promise<AdminCampaignResponse> {
+    return this.moderated(await this.exchange.campaigns.lift(id));
+  }
+
+  @Get('ops')
+  @SerializeOptions({ schema: opsResponse })
+  async ops(): Promise<OpsResponse> {
+    const now = Date.now();
+    const startOfDay = now - (now % 86_400_000);
+    const [summary, budgets] = await Promise.all([
+      this.exchange.ops.summary(now, now - 86_400_000),
+      Promise.all(
+        this.api.budgets.map(async ([source, budget]) => ({
+          source,
+          unit: budget.unit,
+          used: await this.api.spend.spentSince(source, budget.unit, startOfDay),
+          daily: budget.daily,
+        })),
+      ),
+    ]);
+    return {
+      queueDepth: summary.dueRechecks,
+      rechecks: summary.checkOutcomes,
+      budgets,
+      ...(summary.invariantRun !== undefined && {
+        invariantRun: { at: iso(summary.invariantRun.at), ok: summary.invariantRun.ok },
+      }),
+    };
   }
 
   private async summary(userId: string): Promise<UserExchangeSummary> {

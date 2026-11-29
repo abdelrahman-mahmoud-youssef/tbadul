@@ -178,7 +178,9 @@ export const drizzleCampaignRepository = (db: Executor): CampaignRepository => {
           .from(campaigns)
           .where(
             and(
-              eq(campaigns.advertiserUserId, advertiserUserId),
+              advertiserUserId === undefined
+                ? undefined
+                : eq(campaigns.advertiserUserId, advertiserUserId),
               state === undefined ? undefined : eq(campaigns.state, state),
               before === undefined ? undefined : lt(campaigns.id, before),
             ),
