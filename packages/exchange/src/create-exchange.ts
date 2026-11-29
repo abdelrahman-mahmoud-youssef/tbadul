@@ -11,6 +11,7 @@ import {
 } from './adapters/campaigns/drizzle-campaign-insights.ts';
 import { drizzleUnitOfWork } from './adapters/drizzle-unit-of-work.ts';
 import { drizzleOpsReader } from './adapters/ops/drizzle-ops-reader.ts';
+import { drizzleInvariants } from './adapters/reconciliation/drizzle-invariants.ts';
 import {
   drizzleHoldReader,
   drizzleHoldRepository,
@@ -31,6 +32,7 @@ import { readCampaignsWith } from './application/campaigns/read-campaigns.ts';
 import { resolveTargetsWith, type TargetRequest } from './application/campaigns/resolve-targets.ts';
 import { recheckWith, type RecheckPolicy } from './application/holds/recheck.ts';
 import { tickWith } from './application/holds/tick.ts';
+import { reconcileWith } from './application/reconciliation/reconcile.ts';
 import type { TaskDeps, TaskPolicy } from './application/tasks/deps.ts';
 import {
   cancelReservationWith,
@@ -160,6 +162,7 @@ export const createExchange = (config: ExchangeConfig, deps: ExchangeDeps) => {
     },
     trust,
     ops: drizzleOpsReader(db),
+    reconcile: reconcileWith({ invariants: drizzleInvariants(db), clock }),
     users: drizzleUserDirectory(db),
     wallet: drizzleWalletReader(db),
     openWork: drizzleOpenTaskWork(db),

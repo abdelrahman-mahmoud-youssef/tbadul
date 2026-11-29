@@ -92,6 +92,11 @@ export type {
   TaskScope,
   TaskStore,
 } from './ports/tasks/task-repository.ts';
+export type {
+  InvariantId,
+  InvariantResult,
+  InvariantRun,
+} from './ports/reconciliation/invariant-store.ts';
 export type { InvariantRunView, OpsSummary } from './adapters/ops/drizzle-ops-reader.ts';
 export type { TargetProgress } from './adapters/campaigns/drizzle-campaign-insights.ts';
 export type { StatementLine, WalletSummary } from './adapters/wallet/drizzle-wallet-reader.ts';

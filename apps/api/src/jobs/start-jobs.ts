@@ -16,6 +16,10 @@ const recheckPayload = z.object({ performerPlatformAccountId: z.uuid() });
 
 const everyMinute = '* * * * *';
 
+const dailyAtThree = '0 3 * * *';
+
+const reconcileJob = 'exchange-reconcile';
+
 export const startJobs = async (
   env: Env,
   exchange: Exchange,
@@ -36,6 +40,14 @@ export const startJobs = async (
     const summary = await exchange.holds.tick(queue);
     log.info({ ...summary }, 'exchange tick');
   });
+  await queue.work(reconcileJob, async () => {
+    const run = await exchange.reconcile();
+    const broken = run.checks.filter((check) => check.violations > 0);
+    if (run.ok) log.info({ checks: run.checks.length }, 'invariants hold');
+    else log.error({ broken }, 'invariants broken');
+  });
   await queue.schedule(tickJob, everyMinute);
+  await queue.schedule(reconcileJob, dailyAtThree);
+  await queue.enqueue(reconcileJob, {});
   return stop;
 };

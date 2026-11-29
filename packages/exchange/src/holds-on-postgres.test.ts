@@ -28,9 +28,12 @@ import {
 } from '@engagement-exchange/verification';
 import { manualClock } from '@engagement-exchange/verification/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { drizzleInvariants } from './adapters/reconciliation/drizzle-invariants.ts';
 import { recheckJob, type RecheckJob } from './application/holds/tick.ts';
 import { createExchange, type Exchange } from './create-exchange.ts';
+import { invariantIds, type InvariantResult } from './ports/reconciliation/invariant-store.ts';
 import type { ExchangeVerifier } from './ports/verifier.ts';
+import { corruptions, withoutRules } from './testing/reconciliation/corrupt.ts';
 
 type Answer =
   | { readonly outcome: 'verified' | 'private' | 'source_error' }
@@ -534,6 +537,117 @@ describe.skipIf(databaseUrl === null)(
       await expect(balance({ kind: 'user_wallet', userId: keeping.userId })).resolves.toBe(500n);
       await expect(balance({ kind: 'user_wallet', userId: reversing.userId })).resolves.toBe(0n);
     });
+
+    it('reports each invariant that a corrupted ledger or schedule breaks', async () => {
+      const { targetId } = await fundedCampaign(3);
+      const p = await performer();
+      const reservationId = await held(p, targetId);
+      const seeded = {
+        holdId: (await holdOf(reservationId))?.id ?? '',
+        targetId,
+        userId: p.userId,
+      };
+      const rolledBack = new Error('rolled back');
+
+      for (const id of invariantIds) {
+        let found: readonly InvariantResult[] = [];
+        await db
+          .transaction(async (tx) => {
+            await withoutRules(tx);
+            await corruptions[id](tx, seeded);
+            found = await drizzleInvariants(tx).check();
+            throw rolledBack;
+          })
+          .catch((error: unknown) => {
+            if (error !== rolledBack) throw error;
+          });
+        expect(found.find((result) => result.id === id)?.violations, id).toBeGreaterThan(0);
+      }
+    });
+
+    it('keeps every invariant through a long seeded scenario', async () => {
+      let seed = 20_261_129;
+      const draw = () => {
+        seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+        return seed / 2_147_483_648;
+      };
+      const pick = <T>(items: readonly T[]): T | undefined =>
+        items[Math.floor(draw() * items.length)];
+      const outcomes: readonly Answer[] = [
+        verified,
+        verified,
+        verified,
+        verified,
+        verified,
+        unfollowed,
+        { outcome: 'not_following', listExhausted: true, confirmed: false },
+        { outcome: 'private' },
+        { outcome: 'source_error' },
+      ];
+      const campaigns = await Promise.all(Array.from({ length: 16 }, () => fundedCampaign(80)));
+      const crowd = await Promise.all(Array.from({ length: 200 }, () => performer()));
+      const open: { id: string; performer: Performer }[] = [];
+      let reservedTasks = 0;
+      let completedTasks = 0;
+
+      const reserve = async () => {
+        const target = pick(campaigns);
+        const who = pick(crowd);
+        if (target === undefined || who === undefined) return undefined;
+        answers.set(who.handle, unfollowed);
+        const reserved = await exchange.tasks.reserve({
+          userId: who.userId,
+          targetId: target.targetId,
+          claimId: who.claimId,
+        });
+        if (!reserved.ok) return undefined;
+        reservedTasks += 1;
+        return { id: reserved.value.id, performer: who };
+      };
+      const submit = async (task: { id: string; performer: Performer }) => {
+        answers.set(task.performer.handle, draw() < 0.85 ? verified : unfollowed);
+        const submitted = await exchange.tasks.submit(task.id, task.performer.userId);
+        if (submitted.ok && submitted.value.outcome === 'verified') completedTasks += 1;
+      };
+
+      for (let step = 0; step < 3_300; step += 1) {
+        const roll = draw();
+        if (roll < 0.55) {
+          const task = await reserve();
+          if (task !== undefined) await submit(task);
+        } else if (roll < 0.65) {
+          const task = await reserve();
+          if (task !== undefined) open.push(task);
+        } else if (roll < 0.75) {
+          const task = open.splice(Math.floor(draw() * open.length), 1)[0];
+          if (task !== undefined) await submit(task);
+        } else if (roll < 0.8) {
+          const task = open.splice(Math.floor(draw() * open.length), 1)[0];
+          if (task !== undefined) await exchange.tasks.cancel(task.id, task.performer.userId);
+        } else if (roll < 0.997) {
+          for (const who of crowd) answers.set(who.handle, pick(outcomes) ?? verified);
+          clock.advance(Math.floor(draw() * 12 * hour));
+          await tick();
+        } else {
+          const target = pick(campaigns);
+          if (target !== undefined) {
+            await exchange.campaigns.cancel(target.campaignId, target.advertiserId);
+          }
+        }
+      }
+      for (let round = 0; round < 8; round += 1) {
+        for (const who of crowd) answers.set(who.handle, pick(outcomes) ?? verified);
+        clock.advance(4 * day);
+        await tick();
+      }
+
+      const run = await exchange.reconcile();
+
+      expect(run.checks.filter((check) => check.violations > 0)).toEqual([]);
+      expect(run.ok).toBe(true);
+      expect(reservedTasks).toBeGreaterThan(1_000);
+      expect(completedTasks).toBeGreaterThan(800);
+    }, 600_000);
   },
   120_000,
 );
