@@ -17,7 +17,7 @@ export default defineConfig({
       name: 'e2e',
       testMatch: /screens\.spec\.ts|flows\.spec\.ts|auth\.spec\.ts|link\.spec\.ts|admin\.spec\.ts/,
     },
-    { name: 'exchange', testMatch: /exchange\.spec\.ts/ },
+    { name: 'exchange', testMatch: /exchange\.spec\.ts/, dependencies: ['e2e'] },
     { name: 'budget', testMatch: /budget\.spec\.ts/ },
     { name: 'lighthouse', testMatch: /lighthouse\.spec\.ts/ },
   ],
