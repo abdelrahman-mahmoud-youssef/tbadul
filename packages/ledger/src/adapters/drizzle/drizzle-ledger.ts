@@ -100,12 +100,13 @@ export const drizzleLedger = (executor: Executor): Ledger => ({
           if (existing === undefined) throw new Error('ledger entry vanished');
           return { ok: true as const, value: { id: existing.id, replayed: true } };
         }
-        const legs = await Promise.all(
-          request.postings.map(async (posting) => ({
+        const legs: { accountId: string; amount: bigint }[] = [];
+        for (const posting of request.postings) {
+          legs.push({
             accountId: await resolve(tx, posting.account, request.currency),
             amount: posting.minor,
-          })),
-        );
+          });
+        }
         await tx
           .insert(ledgerPostings)
           .values(
