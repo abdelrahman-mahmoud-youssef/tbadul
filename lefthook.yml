@@ -15,4 +15,4 @@ commit-msg:
 pre-push:
   jobs:
     - run: pnpm typecheck
-    - run: pnpm test
+    - run: pnpm turbo run test --concurrency=1
