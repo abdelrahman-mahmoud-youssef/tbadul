@@ -34,6 +34,9 @@ export async function CredentialsPage({ screen }: { readonly screen: Credentials
           confirmPassword: t('confirmPassword'),
           submit: screen.submit,
           pending: t('pending'),
+          codeLabel: t('codeLabel'),
+          codeHint: t('codeHint'),
+          codeSubmit: t('codeSubmit'),
           failures: {
             invalidCredentials: t('failures.invalidCredentials'),
             emailTaken: t('failures.emailTaken'),
@@ -41,6 +44,7 @@ export async function CredentialsPage({ screen }: { readonly screen: Credentials
             passwordMismatch: t('failures.passwordMismatch'),
             rateLimited: t('failures.rateLimited'),
             unknown: t('failures.unknown'),
+            invalidCode: t('failures.invalidCode'),
           },
         }}
       />

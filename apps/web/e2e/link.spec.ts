@@ -184,7 +184,7 @@ test('lets an admin add a verification account and deactivate it', async ({ page
 
   await page.getByLabel(messages.admin.addLabel).fill(handle);
   await page.getByRole('button', { name: messages.admin.addSubmit }).click();
-  await expect(page.getByText(messages.admin.statuses.added)).toBeVisible();
+  await expect(page.getByText(messages.admin.added.added)).toBeVisible();
   await expect(page.getByText(`@${handle}`)).toBeVisible();
 
   const row = page.getByRole('listitem').filter({ hasText: `@${handle}` });

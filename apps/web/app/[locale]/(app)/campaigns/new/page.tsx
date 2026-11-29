@@ -1,17 +1,12 @@
 import { getTranslations } from 'next-intl/server';
 import { PageHeader } from '@/components/shell/page-header';
 import { CampaignForm } from '@/features/campaigns/campaign-form';
+import { single, type SearchParam } from '@/lib/search-param';
 import { exchangeSession } from '@/lib/session';
 
 interface NewCampaignPageProps {
-  readonly searchParams: Promise<{
-    readonly targets?: string | string[];
-    readonly error?: string | string[];
-  }>;
+  readonly searchParams: Promise<{ readonly targets?: SearchParam; readonly error?: SearchParam }>;
 }
-
-const single = (value: string | string[] | undefined): string | undefined =>
-  Array.isArray(value) ? value[0] : value;
 
 export default async function NewCampaignPage({ searchParams }: NewCampaignPageProps) {
   await exchangeSession();

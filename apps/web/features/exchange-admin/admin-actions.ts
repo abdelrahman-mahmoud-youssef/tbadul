@@ -1,0 +1,116 @@
+'use server';
+
+import {
+  adjustmentResponse,
+  adminCampaignResponse,
+  adminUserResponse,
+  userExchangeSummary,
+} from '@engagement-exchange/contracts';
+import { redirect } from 'next/navigation';
+import { localizedPath, type AppPath } from '@/i18n/paths';
+import { actionLocale } from '@/lib/action-locale';
+import { ApiRequestError } from '@/lib/api-error';
+import { formText } from '@/lib/form-text';
+import { minorFromPounds } from '@/lib/money';
+import { serverRequest } from '@/lib/server-api';
+
+const go = async (path: AppPath): Promise<never> =>
+  redirect(localizedPath(path, await actionLocale()));
+
+const outcome = async (work: () => Promise<unknown>, done: string): Promise<string> => {
+  try {
+    await work();
+    return `done=${done}`;
+  } catch (error) {
+    if (!(error instanceof ApiRequestError)) throw error;
+    return `error=${error.error.code}`;
+  }
+};
+
+const userPath = (form: FormData): AppPath =>
+  `/admin/users/${encodeURIComponent(formText(form, 'userId'))}`;
+
+export async function findUser(form: FormData): Promise<never> {
+  const email = formText(form, 'email');
+  let path: AppPath;
+  try {
+    const { user } = await serverRequest(
+      adminUserResponse,
+      `/admin/users?email=${encodeURIComponent(email)}`,
+    );
+    path = `/admin/users/${user.id}`;
+  } catch (error) {
+    if (!(error instanceof ApiRequestError)) throw error;
+    path = `/admin/users?error=${error.error.code}&email=${encodeURIComponent(email)}`;
+  }
+  return go(path);
+}
+
+export async function freezeUser(form: FormData): Promise<never> {
+  const query = await outcome(
+    () =>
+      serverRequest(userExchangeSummary, `${userPath(form)}/freeze`, {
+        method: 'POST',
+        body: { reason: formText(form, 'reason') },
+      }),
+    'frozen',
+  );
+  return go(`${userPath(form)}?${query}`);
+}
+
+export async function unfreezeUser(form: FormData): Promise<never> {
+  const query = await outcome(
+    () => serverRequest(userExchangeSummary, `${userPath(form)}/unfreeze`, { method: 'POST' }),
+    'unfrozen',
+  );
+  return go(`${userPath(form)}?${query}`);
+}
+
+export async function adjustWallet(form: FormData): Promise<never> {
+  const minor = minorFromPounds(formText(form, 'amount'));
+  if (minor === undefined || minor === 0n) return go(`${userPath(form)}?error=invalid_amount`);
+  const sign = formText(form, 'direction') === 'debit' ? '-' : '';
+  const query = await outcome(
+    () =>
+      serverRequest(adjustmentResponse, '/admin/adjustments', {
+        method: 'POST',
+        body: {
+          reference: formText(form, 'reference'),
+          userId: formText(form, 'userId'),
+          amountMinor: `${sign}${minor.toString()}`,
+          memo: formText(form, 'memo'),
+        },
+      }),
+    'credited',
+  );
+  return go(`${userPath(form)}?${query}`);
+}
+
+const campaignPath = (form: FormData): `/${string}` =>
+  `/admin/campaigns/${encodeURIComponent(formText(form, 'campaignId'))}`;
+
+const backToCampaigns = (form: FormData, query: string): AppPath => {
+  const state = formText(form, 'state');
+  return `/admin/campaigns?${query}${state === '' ? '' : `&state=${encodeURIComponent(state)}`}`;
+};
+
+export async function suspendCampaign(form: FormData): Promise<never> {
+  const query = await outcome(
+    () =>
+      serverRequest(adminCampaignResponse, `${campaignPath(form)}/suspend`, {
+        method: 'POST',
+        body: { reason: formText(form, 'reason') },
+      }),
+    'suspended',
+  );
+  return go(backToCampaigns(form, query));
+}
+
+export async function unsuspendCampaign(form: FormData): Promise<never> {
+  const query = await outcome(
+    () =>
+      serverRequest(adminCampaignResponse, `${campaignPath(form)}/unsuspend`, { method: 'POST' }),
+    'unsuspended',
+  );
+  return go(backToCampaigns(form, query));
+}

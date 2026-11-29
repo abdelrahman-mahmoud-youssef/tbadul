@@ -12,6 +12,7 @@ export type CredentialsFailure =
   | 'passwordTooShort'
   | 'passwordMismatch'
   | 'rateLimited'
+  | 'invalidCode'
   | 'unknown';
 
 export interface CredentialsCopy {
@@ -22,6 +23,9 @@ export interface CredentialsCopy {
   readonly confirmPassword: string;
   readonly submit: string;
   readonly pending: string;
+  readonly codeLabel: string;
+  readonly codeHint: string;
+  readonly codeSubmit: string;
   readonly failures: Readonly<Record<CredentialsFailure, string>>;
 }
 
@@ -53,6 +57,7 @@ export function CredentialsForm({ mode, copy, destination }: CredentialsFormProp
   const router = useRouter();
   const id = useId();
   const [failure, setFailure] = useState<CredentialsFailure | null>(null);
+  const [needsCode, setNeedsCode] = useState(false);
   const [pending, startTransition] = useTransition();
   const failureId = `${id}-failure`;
   const hintId = `${id}-hint`;
@@ -68,7 +73,7 @@ export function CredentialsForm({ mode, copy, destination }: CredentialsFormProp
     }
     startTransition(async () => {
       const { authClient } = await import('@/lib/auth-client');
-      const { error } =
+      const { data, error } =
         mode === 'sign-in'
           ? await authClient.signIn.email({ email, password })
           : await authClient.signUp.email({ email, password, name: text(fields, 'name') });
@@ -76,10 +81,71 @@ export function CredentialsForm({ mode, copy, destination }: CredentialsFormProp
         setFailure(failureOf(error));
         return;
       }
+      if ('twoFactorRedirect' in data && data.twoFactorRedirect === true) {
+        setFailure(null);
+        setNeedsCode(true);
+        return;
+      }
       router.replace(destination);
       router.refresh();
     });
   };
+
+  const confirmCode = (event: SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const code = text(new FormData(event.currentTarget), 'code');
+    startTransition(async () => {
+      const reply = await fetch('/api/auth/two-factor/verify-totp', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ code }),
+        signal: AbortSignal.timeout(15_000),
+      }).catch(() => undefined);
+      if (reply?.ok !== true) {
+        setFailure(reply === undefined ? 'unknown' : 'invalidCode');
+        return;
+      }
+      router.replace(destination);
+      router.refresh();
+    });
+  };
+
+  if (needsCode) {
+    return (
+      <form
+        onSubmit={confirmCode}
+        aria-describedby={failure === null ? `${id}-code-hint` : failureId}
+        className="flex flex-col gap-5"
+      >
+        <div className="flex flex-col gap-2">
+          <label htmlFor={`${id}-code`} className="font-medium">
+            {copy.codeLabel}
+          </label>
+          <input
+            id={`${id}-code`}
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            dir="ltr"
+            required
+            pattern="[0-9]{6}"
+            maxLength={6}
+            aria-invalid={failure === 'invalidCode'}
+            className={`${fieldClass} text-start`}
+          />
+          <p id={`${id}-code-hint`} className="text-sm text-muted-foreground">
+            {copy.codeHint}
+          </p>
+        </div>
+        <p id={failureId} role="alert" className="text-destructive empty:hidden">
+          {failure === null ? '' : copy.failures[failure]}
+        </p>
+        <Button type="submit" size="lg" disabled={pending}>
+          {pending ? copy.pending : copy.codeSubmit}
+        </Button>
+      </form>
+    );
+  }
 
   return (
     <form

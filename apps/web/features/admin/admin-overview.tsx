@@ -1,15 +1,31 @@
-import { fallbacksResponse, poolResponse } from '@engagement-exchange/contracts';
+import {
+  errorCode,
+  fallbacksResponse,
+  poolAddition,
+  poolResponse,
+} from '@engagement-exchange/contracts';
 import { ShieldCheck } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { EmptyState } from '@/components/states/empty-state';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { serverRequest } from '@/lib/server-api';
-import { PoolAddForm } from './pool-add-form';
-import { PoolToggle } from './pool-toggle';
+import { Button } from '@/components/ui/button';
+import { addPoolAccount, togglePoolAccount } from './pool-actions';
 
-export async function AdminOverview() {
-  const [t, { pools }, { counts }] = await Promise.all([
+interface AdminOverviewProps {
+  readonly added: string | undefined;
+  readonly error: string | undefined;
+}
+
+const fieldClass =
+  'min-h-touch w-full rounded-lg border border-input bg-card px-3 text-start text-base text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive';
+
+export async function AdminOverview({ added, error }: AdminOverviewProps) {
+  const addition = poolAddition.safeParse(added);
+  const failure = errorCode.safeParse(error);
+  const [t, errors, { pools }, { counts }] = await Promise.all([
     getTranslations('admin'),
+    getTranslations('errors'),
     serverRequest(poolResponse, '/admin/pool'),
     serverRequest(fallbacksResponse, '/admin/fallbacks'),
   ]);
@@ -27,19 +43,43 @@ export async function AdminOverview() {
           </h2>
           <p className="text-muted-foreground">{t('addLead')}</p>
         </div>
-        <PoolAddForm
-          copy={{
-            label: t('addLabel'),
-            hint: t('addHint'),
-            submit: t('addSubmit'),
-            pending: t('addPending'),
-            statuses: {
-              added: t('statuses.added'),
-              present: t('statuses.present'),
-              inactive: t('statuses.inactive'),
-            },
-          }}
-        />
+        <form action={addPoolAccount} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-2">
+            <label htmlFor="pool-account" className="font-medium">
+              {t('addLabel')}
+            </label>
+            <input
+              id="pool-account"
+              name="account"
+              dir="ltr"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              maxLength={200}
+              placeholder="@username"
+              aria-describedby="pool-account-hint"
+              aria-invalid={failure.success}
+              className={fieldClass}
+            />
+            <p id="pool-account-hint" className="text-sm text-muted-foreground">
+              {t('addHint')}
+            </p>
+          </div>
+          <p
+            role="status"
+            className={`empty:hidden ${failure.success ? 'text-destructive' : 'text-primary'}`}
+          >
+            {failure.success
+              ? errors(failure.data)
+              : addition.success
+                ? t(`added.${addition.data}`)
+                : ''}
+          </p>
+          <Button type="submit" size="lg">
+            {t('addSubmit')}
+          </Button>
+        </form>
       </section>
 
       <section aria-labelledby="pool-list" className="flex flex-col gap-3">
@@ -72,11 +112,13 @@ export async function AdminOverview() {
                       {t('assigned', { count: formatNumber(account.assignedCount) })}
                     </span>
                   </div>
-                  <PoolToggle
-                    accountId={account.accountId}
-                    active={account.active}
-                    label={account.active ? t('deactivate') : t('activate')}
-                  />
+                  <form action={togglePoolAccount}>
+                    <input type="hidden" name="accountId" value={account.accountId} />
+                    <input type="hidden" name="active" value={String(account.active)} />
+                    <Button type="submit" variant="outline">
+                      {account.active ? t('deactivate') : t('activate')}
+                    </Button>
+                  </form>
                 </div>
               </li>
             ))}
