@@ -78,6 +78,20 @@
       "when": 1795912731176,
       "tag": "0010_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795958572947,
+      "tag": "0011_exchange",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795958573857,
+      "tag": "0012_payments",
+      "breakpoints": true
     }
   ]
 }
