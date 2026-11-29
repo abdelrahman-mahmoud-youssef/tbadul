@@ -1,0 +1,122 @@
+import type { Database } from '@engagement-exchange/db';
+import type { Transaction } from '@engagement-exchange/ledger';
+import type { Clock, Platform } from '@engagement-exchange/verification';
+import {
+  drizzleCampaignActivity,
+  drizzleCampaignRepository,
+} from './adapters/campaigns/drizzle-campaign-repository.ts';
+import {
+  drizzleCampaignInsights,
+  drizzlePlatformAccountIds,
+} from './adapters/campaigns/drizzle-campaign-insights.ts';
+import { drizzleUnitOfWork } from './adapters/drizzle-unit-of-work.ts';
+import { drizzleHoldRepository } from './adapters/holds/drizzle-hold-repository.ts';
+import {
+  drizzleOpenTaskWork,
+  drizzleTaskReader,
+  drizzleTaskStore,
+} from './adapters/tasks/drizzle-task-repository.ts';
+import { drizzleWalletReader } from './adapters/wallet/drizzle-wallet-reader.ts';
+import { createCampaignWith, editCampaignWith } from './application/campaigns/create-campaign.ts';
+import type { CampaignDeps } from './application/campaigns/deps.ts';
+import { fundCampaignWith } from './application/campaigns/fund-campaign.ts';
+import { lifecycleWith } from './application/campaigns/lifecycle.ts';
+import { readCampaignsWith } from './application/campaigns/read-campaigns.ts';
+import { resolveTargetsWith, type TargetRequest } from './application/campaigns/resolve-targets.ts';
+import type { TaskDeps, TaskPolicy } from './application/tasks/deps.ts';
+import {
+  cancelReservationWith,
+  readTasksWith,
+  sweepReservationsWith,
+} from './application/tasks/manage-reservations.ts';
+import { reserveTaskWith } from './application/tasks/reserve-task.ts';
+import { submitTaskWith } from './application/tasks/submit-task.ts';
+import type { PricingRule } from './domain/campaigns/pricing.ts';
+import type { Random } from './domain/holds/plan.ts';
+import type { ExchangeVerifier } from './ports/verifier.ts';
+
+export interface ExchangeConfig {
+  readonly pricing: PricingRule;
+  readonly tasks: TaskPolicy;
+}
+
+export interface ExchangeDeps {
+  readonly db: Database;
+  readonly verifier: ExchangeVerifier;
+  readonly clock: Clock;
+  readonly random: Random;
+}
+
+export interface CampaignRequest {
+  readonly advertiserUserId: string;
+  readonly platform: Platform;
+  readonly title: string;
+  readonly endsAt: number | null;
+  readonly targets: readonly TargetRequest[];
+}
+
+export const createExchange = (config: ExchangeConfig, deps: ExchangeDeps) => {
+  const { db, verifier, clock } = deps;
+  const campaignDeps: CampaignDeps = {
+    unitOfWork: drizzleUnitOfWork(db, (tx: Transaction) => ({
+      campaigns: drizzleCampaignRepository(tx),
+      activity: drizzleCampaignActivity(tx),
+    })),
+    clock,
+    pricing: config.pricing,
+  };
+  const taskDeps: TaskDeps = {
+    reader: drizzleTaskReader(db),
+    unitOfWork: drizzleUnitOfWork(db, (tx: Transaction) => ({
+      tasks: drizzleTaskStore(tx),
+      holds: drizzleHoldRepository(tx),
+    })),
+    verifier,
+    clock,
+    random: deps.random,
+    policy: config.tasks,
+  };
+  const resolve = resolveTargetsWith({ verifier, accounts: drizzlePlatformAccountIds(db) });
+  const create = createCampaignWith(campaignDeps);
+  const edit = editCampaignWith(campaignDeps);
+  const read = readCampaignsWith(campaignDeps);
+  const insights = drizzleCampaignInsights(db);
+
+  return {
+    campaigns: {
+      ...lifecycleWith(campaignDeps),
+      ...read,
+      ...insights,
+      fund: fundCampaignWith(campaignDeps),
+      create: async (request: CampaignRequest) => {
+        const targets = await resolve(request.platform, request.targets);
+        return targets.ok ? create({ ...request, targets: targets.value }) : targets;
+      },
+      edit: async (
+        id: string,
+        owner: string,
+        request: Omit<CampaignRequest, 'advertiserUserId'>,
+      ) => {
+        const targets = await resolve(request.platform, request.targets);
+        return targets.ok
+          ? edit(id, owner, {
+              title: request.title,
+              endsAt: request.endsAt,
+              targets: targets.value,
+            })
+          : targets;
+      },
+    },
+    tasks: {
+      ...readTasksWith(taskDeps),
+      reserve: reserveTaskWith(taskDeps),
+      submit: submitTaskWith(taskDeps),
+      cancel: cancelReservationWith(taskDeps),
+      sweep: sweepReservationsWith(taskDeps),
+    },
+    wallet: drizzleWalletReader(db),
+    openWork: drizzleOpenTaskWork(db),
+  };
+};
+
+export type Exchange = ReturnType<typeof createExchange>;

@@ -31,7 +31,8 @@ import {
   type SourceOrders,
 } from '@engagement-exchange/verification';
 import { createAuth, type Auth } from '../auth/auth.ts';
-import { composeExchange, type ExchangeApi } from './compose-exchange.ts';
+import type { Exchange } from '@engagement-exchange/exchange';
+import { composeExchange } from './compose-exchange.ts';
 import type { Env } from './config.ts';
 
 export type Warn = (fields: Record<string, unknown>, message: string) => void;
@@ -49,7 +50,7 @@ export interface Api {
   readonly verificationAccounts: VerificationAccounts;
   readonly fallbacks: FallbackCounter;
   readonly sources: SourcePlan;
-  readonly exchange: ExchangeApi | undefined;
+  readonly exchange: Exchange | undefined;
 }
 
 export interface ApiParts {
@@ -173,6 +174,11 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
     },
   );
   const pool = drizzleVerificationAccountPool(database.db);
+  const exchange = composeExchange(env, {
+    db: database.db,
+    verifier,
+    clock: clock ?? { now: () => Date.now() },
+  });
   return ok({
     database,
     auth: createAuth(database.db, {
@@ -187,6 +193,7 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
         repository: drizzleClaimRepository(database.db),
         pool,
         ids: uuidIds,
+        ...(exchange !== undefined && { openWork: exchange.openWork }),
         ...(clock !== undefined && { clock }),
       },
     ),
@@ -197,6 +204,6 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
     }),
     fallbacks,
     sources: { configured: [...sources.keys()], leftOut, orders },
-    exchange: composeExchange(env),
+    exchange,
   });
 };

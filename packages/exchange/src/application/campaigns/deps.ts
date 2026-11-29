@@ -14,5 +14,9 @@ export type CampaignError =
   | { readonly kind: 'not_found' }
   | { readonly kind: 'invalid_state'; readonly state: CampaignState }
   | { readonly kind: 'invalid'; readonly issues: readonly string[] }
-  | { readonly kind: 'insufficient_funds' }
+  | {
+      readonly kind: 'insufficient_funds';
+      readonly requiredMinor: bigint;
+      readonly availableMinor: bigint;
+    }
   | { readonly kind: 'ended' };

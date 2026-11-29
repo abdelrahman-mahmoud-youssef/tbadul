@@ -140,18 +140,21 @@ describe('funding a campaign', () => {
 
     const result = await fundCampaignWith(world.deps)(campaign.id, advertiser);
 
-    expect(result).toEqual({ ok: false, error: { kind: 'insufficient_funds' } });
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: 'insufficient_funds', requiredMinor: 60_000n, availableMinor: 59_999n },
+    });
     expect(await balance(world, wallet)).toBe(59_999n);
     expect(world.campaigns.stored()[0]?.state).toBe('draft');
   });
 
-  it('posts once when funding is repeated', async () => {
+  it('answers a repeated funding with the funded campaign and posts once', async () => {
     const world = campaignWorld();
     const campaign = await funded(world);
 
     const again = await fundCampaignWith(world.deps)(campaign.id, advertiser);
 
-    expect(again).toEqual({ ok: false, error: { kind: 'invalid_state', state: 'active' } });
+    expect(again).toMatchObject({ ok: true, value: { id: campaign.id, state: 'active' } });
     expect(await balance(world, escrowOf(campaign.id))).toBe(60_000n);
   });
 

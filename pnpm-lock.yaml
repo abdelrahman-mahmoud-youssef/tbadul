@@ -424,6 +424,12 @@ importers:
       '@engagement-exchange/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@engagement-exchange/exchange':
+        specifier: workspace:*
+        version: link:../../packages/exchange
+      '@engagement-exchange/ledger':
+        specifier: workspace:*
+        version: link:../../packages/ledger
       '@engagement-exchange/social-accounts':
         specifier: workspace:*
         version: link:../../packages/social-accounts

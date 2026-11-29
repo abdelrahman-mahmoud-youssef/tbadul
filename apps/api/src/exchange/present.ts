@@ -1,0 +1,125 @@
+import type {
+  Campaign as CampaignBody,
+  HoldSummary,
+  MoneyJson,
+  Reservation as ReservationBody,
+  StatementLine as StatementBody,
+  Wallet,
+} from '@engagement-exchange/contracts';
+import {
+  budgetOf,
+  type Campaign,
+  type Hold,
+  type ReservationView,
+  type StatementLine,
+  type TargetProgress,
+  type TaskTarget,
+  type WalletSummary,
+} from '@engagement-exchange/exchange';
+import { iso } from '../http/errors.ts';
+
+export const money = (minor: bigint): MoneyJson => ({
+  amountMinor: minor.toString(),
+  currency: 'EGP',
+});
+
+const none: TargetProgress = { reserved: 0, held: 0, released: 0, reversed: 0 };
+
+export interface CampaignExtras {
+  readonly progress: ReadonlyMap<string, TargetProgress>;
+  readonly handles: ReadonlyMap<string, string>;
+}
+
+export const presentCampaign = (campaign: Campaign, extras: CampaignExtras): CampaignBody => ({
+  id: campaign.id,
+  platform: campaign.platform,
+  title: campaign.title,
+  state: campaign.state,
+  budget: money(campaign.budgetMinor ?? budgetOf(campaign.targets)),
+  ...(campaign.fundedAt !== null && { fundedAt: iso(campaign.fundedAt) }),
+  ...(campaign.endsAt !== null && { endsAt: iso(campaign.endsAt) }),
+  createdAt: iso(campaign.createdAt),
+  targets: campaign.targets.map((target) => {
+    const handle = extras.handles.get(target.id);
+    return {
+      id: target.id,
+      kind: target.kind,
+      ...(handle !== undefined && { account: handle }),
+      ...(target.contentUrl !== null && { contentUrl: target.contentUrl }),
+      slotsTotal: target.slotsTotal,
+      reward: money(target.rewardMinor),
+      fee: money(target.feeMinor),
+      progress: {
+        ...(extras.progress.get(target.id) ?? none),
+        open: target.slotsTotal - target.slotsTaken,
+      },
+    };
+  }),
+});
+
+export const presentWallet = (summary: WalletSummary): Wallet => ({
+  available: money(summary.availableMinor),
+  pending: money(summary.pendingMinor),
+  committed: money(summary.committedMinor),
+  frozen: summary.frozen,
+});
+
+export const presentStatementLine = (line: StatementLine): StatementBody => ({
+  id: line.id,
+  kind: line.kind,
+  amountMinor: line.minor.toString(),
+  currency: 'EGP',
+  postedAt: iso(line.postedAt),
+});
+
+export const presentHold = (hold: Hold): HoldSummary => ({
+  id: hold.id,
+  targetId: hold.targetId,
+  state: hold.state,
+  reward: money(hold.rewardMinor),
+  startsAt: iso(hold.startsAt),
+  endsAt: iso(hold.endsAt),
+  ...(hold.resolutionReason !== null && { resolutionReason: hold.resolutionReason }),
+});
+
+const targetFields = (target: TaskTarget) => ({
+  kind: target.kind,
+  ...(target.account?.handle != null && { account: target.account.handle }),
+  ...(target.contentUrl !== null && { contentUrl: target.contentUrl }),
+  reward: money(target.rewardMinor),
+});
+
+export const presentTask = (target: TaskTarget) => ({
+  targetId: target.id,
+  platform: target.platform,
+  slotsOpen: target.slotsOpen,
+  ...targetFields(target),
+});
+
+export const presentReservation = (view: ReservationView): ReservationBody => ({
+  id: view.id,
+  targetId: view.targetId,
+  state: view.state,
+  ...targetFields(view.target),
+  reservedAt: iso(view.reservedAt),
+  expiresAt: iso(view.expiresAt),
+  ...(view.nextSubmitAt !== null && { nextSubmitAt: iso(view.nextSubmitAt) }),
+  ...(view.hold !== null && {
+    hold: {
+      state: view.hold.state,
+      endsAt: iso(view.hold.endsAt),
+      ...(view.hold.resolutionReason !== null && {
+        resolutionReason: view.hold.resolutionReason,
+      }),
+    },
+  }),
+  ...(view.reversalReason !== null && { reversalReason: view.reversalReason }),
+});
+
+export const nextCursor = (
+  items: readonly { readonly id: string }[],
+  limit: number,
+): { nextCursor?: string } => {
+  const last = items.at(-1);
+  return items.length === limit && last !== undefined ? { nextCursor: last.id } : {};
+};

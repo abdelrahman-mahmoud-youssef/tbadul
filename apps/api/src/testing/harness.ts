@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { auth_users } from '@engagement-exchange/db';
 import { providedDatabaseUrl } from '@engagement-exchange/db/testing';
+import { drizzleLedger } from '@engagement-exchange/ledger';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { createApp, type LogDestination } from '../app.ts';
 import type { Api } from '../core/compose.ts';
@@ -130,3 +133,27 @@ export const startClaim = (test: TestApi, user: User, account: string): Promise<
 
 export const verifyClaim = (test: TestApi, user: User, id: string): Promise<Reply> =>
   call(test.app, 'POST', `/api/claims/${id}/verify`, { cookie: user.cookie });
+
+export const userIdOf = async (test: TestApi, user: User): Promise<string> => {
+  const [row] = await test.api.database.db
+    .select({ id: auth_users.id })
+    .from(auth_users)
+    .where(eq(auth_users.email, user.email));
+  if (row === undefined) throw new Error('user not stored');
+  return row.id;
+};
+
+export const credit = async (test: TestApi, user: User, minor: bigint): Promise<string> => {
+  const userId = await userIdOf(test, user);
+  await drizzleLedger(test.api.database.db).postEntry({
+    idempotencyKey: `adjust:${randomUUID()}`,
+    kind: 'adjust',
+    ref: { type: 'test', id: userId },
+    currency: 'EGP',
+    postings: [
+      { account: { kind: 'provider_clearing', provider: 'manual' }, minor: -minor },
+      { account: { kind: 'user_wallet', userId }, minor },
+    ],
+  });
+  return userId;
+};

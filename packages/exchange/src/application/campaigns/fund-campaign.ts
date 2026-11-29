@@ -10,6 +10,7 @@ export const fundCampaignWith =
     deps.unitOfWork.run(async (scope) => {
       const found = await owned(scope, id, owner);
       if (!found.ok) return found;
+      if (found.value.fundedAt !== null) return ok(found.value);
       const funded = transitioned(fund(found.value, deps.clock.now()));
       if (!funded.ok) return funded;
       const budget = funded.value.budgetMinor ?? 0n;
@@ -23,6 +24,16 @@ export const fundCampaignWith =
           { account: { kind: 'campaign_escrow', campaignId: id }, minor: budget },
         ],
       });
-      if (!posted.ok) return err({ kind: 'insufficient_funds' });
+      if (!posted.ok) {
+        const available = await scope.ledger.balanceOf(
+          { kind: 'user_wallet', userId: owner },
+          funded.value.currency,
+        );
+        return err({
+          kind: 'insufficient_funds',
+          requiredMinor: budget,
+          availableMinor: available.minor,
+        });
+      }
       return ok(await scope.campaigns.save(funded.value));
     });

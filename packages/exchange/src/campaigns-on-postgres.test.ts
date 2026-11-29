@@ -121,7 +121,10 @@ describe.skipIf(databaseUrl === null)('campaigns on PostgreSQL', () => {
 
     const result = await fundCampaignWith(deps)(campaign.id, owner.id);
 
-    expect(result).toEqual({ ok: false, error: { kind: 'insufficient_funds' } });
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: 'insufficient_funds', requiredMinor: 60_000n, availableMinor: 59_999n },
+    });
     expect(await balance(owner.wallet)).toBe(59_999n);
     const stored = await drizzleCampaignRepository(db).find(campaign.id);
     expect(stored?.state).toBe('draft');
@@ -136,7 +139,7 @@ describe.skipIf(databaseUrl === null)('campaigns on PostgreSQL', () => {
       fundCampaignWith(deps)(campaign.id, owner.id),
     ]);
 
-    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results.filter((result) => result.ok)).toHaveLength(2);
     expect(await balance({ kind: 'campaign_escrow', campaignId: campaign.id })).toBe(60_000n);
     expect(await balance(owner.wallet)).toBe(140_000n);
   });

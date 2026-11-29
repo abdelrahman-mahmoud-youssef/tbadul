@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { composeExchange } from './compose-exchange.ts';
+import { exchangeConfig } from './compose-exchange.ts';
 import { readEnv } from './config.ts';
 
 const source = {
@@ -14,22 +14,22 @@ const env = (extra: Record<string, string> = {}) => {
   return parsed.data;
 };
 
-describe('composeExchange', () => {
-  it('composes nothing while EXCHANGE_ENABLED is unset', () => {
-    expect(composeExchange(env())).toBeUndefined();
+describe('exchange settings', () => {
+  it('keeps the exchange off unless EXCHANGE_ENABLED is true', () => {
+    expect(env().EXCHANGE_ENABLED).toBe(false);
+    expect(env({ EXCHANGE_ENABLED: 'false' }).EXCHANGE_ENABLED).toBe(false);
+    expect(env({ EXCHANGE_ENABLED: 'true' }).EXCHANGE_ENABLED).toBe(true);
   });
 
-  it('composes nothing when EXCHANGE_ENABLED is false', () => {
-    expect(composeExchange(env({ EXCHANGE_ENABLED: 'false' }))).toBeUndefined();
-  });
-
-  it('composes the exchange with the planned defaults when enabled', () => {
-    expect(composeExchange(env({ EXCHANGE_ENABLED: 'true' }))?.config).toEqual({
-      HOLD_PERIOD_HOURS: 168,
-      RESERVATION_TTL_MINUTES: 15,
-      MAX_OPEN_RESERVATIONS_PER_USER: 5,
-      DAILY_TASK_CAP_PER_ACCOUNT: 50,
-      QUEUE_LOCAL_CONCURRENCY: 2,
+  it('maps the planned defaults into the exchange policy', () => {
+    expect(exchangeConfig(env())).toMatchObject({
+      pricing: { feeRateBps: 2000n, feeMinMinor: 100n },
+      tasks: {
+        reservationTtlMs: 15 * 60_000,
+        maxOpenReservations: 5,
+        dailyTaskCap: 50,
+        plan: { holdPeriodMs: 168 * 3_600_000, checkCount: 2, minGapMs: 12 * 3_600_000 },
+      },
     });
   });
 
