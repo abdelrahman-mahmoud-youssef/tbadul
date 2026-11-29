@@ -41,7 +41,11 @@ if (api.exchange !== undefined) {
   };
   await startJobs(env.data, api.exchange, jobLog).then(
     (stopJobs) => {
-      fastify.addHook('onClose', stopJobs);
+      for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+        process.once(signal, () => {
+          void stopJobs();
+        });
+      }
     },
     (error: unknown) => {
       jobLog.error({ err: error }, 'job runner did not start: re-checks wait until it does');
