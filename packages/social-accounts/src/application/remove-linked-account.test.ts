@@ -30,6 +30,17 @@ describe('removeLinkedAccount', () => {
     });
   });
 
+  it('refuses while the linked account has open task work, and keeps it', async () => {
+    const h = harness();
+    const claim = await own(h.repository, openClaim(alice, poolAccounts[0], h.clock.now()));
+    h.busy.add(claim.id);
+
+    await expect(
+      removeLinkedAccountWith(h.deps)({ userId: alice, claimId: claim.id }),
+    ).resolves.toEqual({ ok: false, error: { kind: 'linked_account_busy' } });
+    await expect(h.repository.listLinked(alice, 'tiktok')).resolves.toHaveLength(1);
+  });
+
   it("answers claim_not_found for another user's linked account and keeps it", async () => {
     const h = harness();
     const claim = await own(h.repository, openClaim(alice, poolAccounts[0], h.clock.now()));

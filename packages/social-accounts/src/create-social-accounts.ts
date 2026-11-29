@@ -31,6 +31,7 @@ import {
 } from './application/verification-accounts.ts';
 import type { AccountClaimRepository } from './ports/account-claim-repository.ts';
 import type { IdGenerator } from './ports/id-generator.ts';
+import type { OpenTaskWork } from './ports/open-task-work.ts';
 import type { VerificationAccountAdmin } from './ports/verification-account-admin.ts';
 import type { VerificationAccountPool } from './ports/verification-account-pool.ts';
 
@@ -59,6 +60,7 @@ export interface SocialAccountsDeps {
   readonly repository: AccountClaimRepository;
   readonly pool: VerificationAccountPool;
   readonly ids: IdGenerator;
+  readonly openWork?: OpenTaskWork;
   readonly clock?: Clock;
 }
 
@@ -73,6 +75,8 @@ export interface SocialAccounts {
 
 const systemClock: Clock = { now: () => Date.now() };
 
+const noOpenWork: OpenTaskWork = { exists: () => Promise.resolve(false) };
+
 export const createSocialAccounts = (
   config: SocialAccountsConfig,
   deps: SocialAccountsDeps,
@@ -83,6 +87,7 @@ export const createSocialAccounts = (
     repository: deps.repository,
     pool: deps.pool,
     ids: deps.ids,
+    openWork: deps.openWork ?? noOpenWork,
     clock: deps.clock ?? systemClock,
     policy,
   };

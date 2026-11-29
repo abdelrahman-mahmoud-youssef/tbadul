@@ -5,6 +5,7 @@ export type ClaimError =
   | { readonly kind: 'claim_limit_reached'; readonly limit: number }
   | { readonly kind: 'account_already_claimed' }
   | { readonly kind: 'account_already_linked' }
+  | { readonly kind: 'linked_account_busy' }
   | { readonly kind: 'version_conflict' }
   | { readonly kind: 'claim_not_found' }
   | { readonly kind: 'claim_not_verifiable'; readonly state: ClaimState }

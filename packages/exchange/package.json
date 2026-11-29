@@ -18,6 +18,7 @@
   "dependencies": {
     "@engagement-exchange/db": "workspace:*",
     "@engagement-exchange/ledger": "workspace:*",
+    "@engagement-exchange/social-accounts": "workspace:*",
     "@engagement-exchange/verification": "workspace:*",
     "drizzle-orm": "catalog:"
   },

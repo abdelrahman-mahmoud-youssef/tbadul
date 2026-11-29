@@ -15,6 +15,7 @@ export const removeLinkedAccountWith =
     if (claim.state !== 'verified') {
       return err({ kind: 'claim_not_cancellable', state: claim.state });
     }
+    if (await deps.openWork.exists(claim.id)) return err({ kind: 'linked_account_busy' });
     const removed = await deps.repository.revoke(markCancelled(claim), deps.clock.now());
     return removed.ok ? ok(removed.value) : err({ kind: removed.error });
   };

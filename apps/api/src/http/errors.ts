@@ -21,6 +21,7 @@ const statusOf: Readonly<Record<ErrorCode, number>> = {
   limit_reached: 409,
   account_owned_elsewhere: 409,
   account_already_linked: 409,
+  linked_account_busy: 409,
   account_unavailable: 422,
   pool_exhausted: 409,
   claim_expired: 410,
@@ -82,6 +83,8 @@ export const claimFailure = (error: ClaimError): ApiError => {
       return new ApiError({ code: 'account_owned_elsewhere' });
     case 'account_already_linked':
       return new ApiError({ code: 'account_already_linked' });
+    case 'linked_account_busy':
+      return new ApiError({ code: 'linked_account_busy' });
     case 'version_conflict':
       return new ApiError({ code: 'conflict' });
     case 'claim_not_found':

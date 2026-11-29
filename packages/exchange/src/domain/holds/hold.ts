@@ -60,7 +60,13 @@ export interface HoldDraft {
   readonly startsAt: number;
 }
 
-export const openHold = (draft: HoldDraft, policy: PlanPolicy, random: Random): Hold => {
+export type PlannedHold = Omit<Hold, 'id'>;
+
+export const planHold = (
+  draft: Omit<HoldDraft, 'id'>,
+  policy: PlanPolicy,
+  random: Random,
+): PlannedHold => {
   const plannedChecks = planChecks(draft.startsAt, policy, random);
   return {
     ...draft,
@@ -75,3 +81,8 @@ export const openHold = (draft: HoldDraft, policy: PlanPolicy, random: Random): 
     resolutionReason: null,
   };
 };
+
+export const openHold = (draft: HoldDraft, policy: PlanPolicy, random: Random): Hold => ({
+  ...planHold(draft, policy, random),
+  id: draft.id,
+});

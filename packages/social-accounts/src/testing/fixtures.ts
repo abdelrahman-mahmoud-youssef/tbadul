@@ -31,6 +31,7 @@ export const poolAccounts = [
 
 export interface Harness {
   readonly deps: UseCaseDeps;
+  readonly busy: Set<string>;
   readonly verifier: FakeVerifier;
   readonly clock: ManualClock;
   readonly repository: AccountClaimRepository;
@@ -44,7 +45,9 @@ export const harness = (
   const clock = manualClock(Date.UTC(2026, 10, 2));
   const repository = inMemoryClaimRepository();
   let counter = 0;
+  const busy = new Set<string>();
   return {
+    busy,
     verifier,
     clock,
     repository,
@@ -54,6 +57,7 @@ export const harness = (
       pool: configVerificationAccountPool(poolAccounts, () => 0),
       clock,
       ids: { next: () => `claim-${String(++counter)}` },
+      openWork: { exists: (claimId) => Promise.resolve(busy.has(claimId)) },
       policy: { ...policy, ...overrides },
     },
   };

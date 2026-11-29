@@ -6,12 +6,14 @@ export {
 } from './domain/holds/decide.ts';
 export {
   openHold,
+  planHold,
   resolve,
   reversalReasons,
   targetKinds,
   type Hold,
   type HoldDraft,
   type HoldState,
+  type PlannedHold,
   type ResolutionReason,
   type ReversalReason,
   type TargetKind,
@@ -52,3 +54,33 @@ export type {
 export type { EnqueueOptions, Job, JobQueue } from './ports/queue.ts';
 export type { UnitOfWork } from './ports/unit-of-work.ts';
 export type { ExchangeVerifier } from './ports/verifier.ts';
+export { drizzleHoldRepository } from './adapters/holds/drizzle-hold-repository.ts';
+export {
+  drizzleOpenTaskWork,
+  drizzleTaskReader,
+  drizzleTaskStore,
+} from './adapters/tasks/drizzle-task-repository.ts';
+export type { TaskDeps, TaskError, TaskPolicy } from './application/tasks/deps.ts';
+export {
+  cancelReservationWith,
+  readTasksWith,
+  sweepReservationsWith,
+} from './application/tasks/manage-reservations.ts';
+export { reserveTaskWith, type ReserveInput } from './application/tasks/reserve-task.ts';
+export { submitTaskWith, type SubmitResult } from './application/tasks/submit-task.ts';
+export type { NotEligibleReason, Refusal } from './domain/tasks/eligibility.ts';
+export {
+  reservationStates,
+  type Performer,
+  type Reservation,
+  type ReservationState,
+  type TaskTarget,
+} from './domain/tasks/reservation.ts';
+export type { HoldRepository } from './ports/holds/hold-repository.ts';
+export type {
+  HoldView,
+  ReservationView,
+  TaskReader,
+  TaskScope,
+  TaskStore,
+} from './ports/tasks/task-repository.ts';

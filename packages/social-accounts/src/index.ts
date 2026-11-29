@@ -66,6 +66,7 @@ export type {
   VerificationAccountNotFound,
 } from './domain/verification-account-error.ts';
 export type { IdGenerator } from './ports/id-generator.ts';
+export type { OpenTaskWork } from './ports/open-task-work.ts';
 export type {
   PoolAddition,
   PooledAccount,

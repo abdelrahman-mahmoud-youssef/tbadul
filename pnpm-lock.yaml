@@ -663,6 +663,9 @@ importers:
       '@engagement-exchange/ledger':
         specifier: workspace:*
         version: link:../ledger
+      '@engagement-exchange/social-accounts':
+        specifier: workspace:*
+        version: link:../social-accounts
       '@engagement-exchange/verification':
         specifier: workspace:*
         version: link:../verification
