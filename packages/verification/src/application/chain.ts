@@ -126,10 +126,18 @@ const settle = <K extends CheckKind>(
   answer: Exclude<Answer<K>, { outcome: 'source_error' }>,
   source: SourceName,
   attempts: readonly Attempt[],
+  confirmed = false,
 ): Verdict<K> =>
   'evidence' in answer
-    ? { outcome: answer.outcome, evidence: answer.evidence, source, check, attempts }
-    : { outcome: answer.outcome, source, check, attempts };
+    ? {
+        outcome: answer.outcome,
+        evidence: answer.evidence,
+        source,
+        check,
+        attempts,
+        ...(confirmed && { confirmed }),
+      }
+    : { outcome: answer.outcome, source, check, attempts, ...(confirmed && { confirmed }) };
 
 const awaitsConfirmation = (
   deps: ChainDeps,
@@ -197,7 +205,7 @@ const verifyFollows = async (
     serves(source, batch.performer.platform, 'follows'),
   );
   const settled = fromCache(deps, batch, attempts);
-  const awaiting = new Set<number>();
+  const awaiting = new Map<number, Outcome>();
   for (const source of eligible) {
     const open = batch.targets.flatMap((target, index) =>
       settled.has(index) ? [] : [{ target, index }],
@@ -227,11 +235,13 @@ const verifyFollows = async (
     deps.measurements.record(attempt);
     for (const { index, answer } of answered) {
       if (answer.outcome === 'source_error') continue;
-      if (awaitsConfirmation(deps, answer, eligible) && !awaiting.has(index)) {
-        awaiting.add(index);
+      const first = awaiting.get(index);
+      if (awaitsConfirmation(deps, answer, eligible) && first === undefined) {
+        awaiting.set(index, answer.outcome);
         continue;
       }
-      settled.set(index, (check) => settle(check, answer, source.name, attempts));
+      const confirmed = first === answer.outcome;
+      settled.set(index, (check) => settle(check, answer, source.name, attempts, confirmed));
     }
   }
   return (check, index) =>
@@ -279,7 +289,7 @@ const verifyLiked = async (
     serves(source, batch.performer.platform, 'liked'),
   );
   const settled = new Map<number, (check: CheckOf<'liked'>) => Verdict<'liked'>>();
-  const awaiting = new Set<number>();
+  const awaiting = new Map<number, Outcome>();
   for (const source of eligible) {
     const open = batch.contents.flatMap((content, index) =>
       settled.has(index) ? [] : [{ content, index }],
@@ -306,11 +316,13 @@ const verifyLiked = async (
     deps.measurements.record(attempt);
     for (const { index, answer } of answered) {
       if (answer.outcome === 'source_error') continue;
-      if (awaitsConfirmation(deps, answer, eligible) && !awaiting.has(index)) {
-        awaiting.add(index);
+      const first = awaiting.get(index);
+      if (awaitsConfirmation(deps, answer, eligible) && first === undefined) {
+        awaiting.set(index, answer.outcome);
         continue;
       }
-      settled.set(index, (check) => settle(check, answer, source.name, attempts));
+      const confirmed = first === answer.outcome;
+      settled.set(index, (check) => settle(check, answer, source.name, attempts, confirmed));
     }
   }
   return (check, index) =>

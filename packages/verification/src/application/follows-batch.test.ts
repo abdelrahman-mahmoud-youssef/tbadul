@@ -105,6 +105,7 @@ describe('verifyFollowsBatch', () => {
       ['verified', 's1'],
       ['not_following', 's1'],
     ]);
+    expect(verdicts.map((verdict) => 'confirmed' in verdict)).toEqual([false, false, true]);
     expect(fakes[1]?.calls.map((call) => call.kind === 'follows' && call.target)).toEqual([
       second.target,
       third.target,

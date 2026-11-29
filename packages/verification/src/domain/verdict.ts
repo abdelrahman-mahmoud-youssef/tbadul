@@ -8,7 +8,12 @@ export type Verdict<K extends CheckKind> = (
       readonly outcome: 'verified' | 'not_following';
       readonly evidence: EvidenceByKind[K];
       readonly source: SourceName;
+      readonly confirmed?: boolean;
     }
-  | { readonly outcome: 'private' | 'not_found'; readonly source: SourceName }
+  | {
+      readonly outcome: 'private' | 'not_found';
+      readonly source: SourceName;
+      readonly confirmed?: boolean;
+    }
   | { readonly outcome: 'source_error' }
 ) & { readonly check: CheckOf<K>; readonly attempts: readonly Attempt[] };

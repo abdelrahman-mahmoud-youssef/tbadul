@@ -178,10 +178,9 @@ describe('verify with not_following confirmed by a later source', () => {
   });
 
   it('lets a single source answer not_following when it is the only one in the order', async () => {
-    await expect(confirming({ follows: notFollowing })(followsCheck)).resolves.toMatchObject({
-      outcome: 'not_following',
-      source: 's0',
-    });
+    const verdict = await confirming({ follows: notFollowing })(followsCheck);
+    expect(verdict).toMatchObject({ outcome: 'not_following', source: 's0' });
+    expect(verdict).not.toHaveProperty('confirmed');
   });
 
   it('settles not_following once a later source confirms it', async () => {
@@ -190,7 +189,7 @@ describe('verify with not_following confirmed by a later source', () => {
       { follows: failed({ kind: 'unsupported', message: 'no account id in list entries' }) },
       { follows: notFollowing },
     )(followsCheck);
-    expect(verdict).toMatchObject({ outcome: 'not_following', source: 's2' });
+    expect(verdict).toMatchObject({ outcome: 'not_following', source: 's2', confirmed: true });
   });
 });
 
@@ -211,7 +210,17 @@ describe('verify with not_found confirmed by a later source', () => {
       { follows: notFound },
       { follows: notFound },
     )(followsCheck);
-    expect(verdict).toMatchObject({ outcome: 'not_found', source: 's1' });
+    expect(verdict).toMatchObject({ outcome: 'not_found', source: 's1', confirmed: true });
+  });
+
+  it('does not count a not_following as confirming a not_found', async () => {
+    const verdict = await confirming(
+      true,
+      { follows: notFound },
+      { follows: notFollowing },
+    )(followsCheck);
+    expect(verdict).toMatchObject({ outcome: 'not_following', source: 's1' });
+    expect(verdict).not.toHaveProperty('confirmed');
   });
 
   it('lets a later source contradict not_found', async () => {
@@ -221,6 +230,7 @@ describe('verify with not_found confirmed by a later source', () => {
       { follows: verified },
     )(followsCheck);
     expect(verdict).toMatchObject({ outcome: 'verified', source: 's1' });
+    expect(verdict).not.toHaveProperty('confirmed');
   });
 
   it('answers source_error when the confirming source fails', async () => {

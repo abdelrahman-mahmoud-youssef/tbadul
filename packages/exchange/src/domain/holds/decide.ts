@@ -2,9 +2,9 @@ import type { Hold, ReversalReason, TargetKind } from './hold.ts';
 
 export type Verdict =
   | { readonly kind: 'verified' }
-  | { readonly kind: 'not_following'; readonly listExhausted: boolean }
+  | { readonly kind: 'not_following'; readonly listExhausted: boolean; readonly confirmed: boolean }
   | { readonly kind: 'private' }
-  | { readonly kind: 'not_found' }
+  | { readonly kind: 'not_found'; readonly confirmed: boolean }
   | { readonly kind: 'source_error' };
 
 export interface DecisionPolicy {
@@ -56,11 +56,13 @@ export const decideAfterCheck = (
       return waiting({ ...hold, blockedReason: null }, nextPlanned(hold, now), true);
     }
     case 'not_following':
-      return verdict.listExhausted
+      return verdict.listExhausted && verdict.confirmed
         ? { kind: 'reverse', reason: unmetReasons[hold.kind] }
         : withoutAnswer(hold, now, policy, true);
     case 'not_found':
-      return { kind: 'reverse', reason: 'account_gone' };
+      return verdict.confirmed
+        ? { kind: 'reverse', reason: 'account_gone' }
+        : withoutAnswer(hold, now, policy, true);
     case 'private': {
       const deadline = hold.endsAt + policy.maxExtensionMs;
       if (now >= deadline) return { kind: 'reverse', reason: 'unverifiable' };

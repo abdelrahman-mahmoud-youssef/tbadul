@@ -38,10 +38,13 @@ const cap = hold.endsAt + 14 * day;
 
 const verdicts: fc.Arbitrary<Verdict> = fc.oneof(
   fc.constant<Verdict>({ kind: 'verified' }),
-  fc.constant<Verdict>({ kind: 'not_following', listExhausted: true }),
-  fc.constant<Verdict>({ kind: 'not_following', listExhausted: false }),
+  fc.record({
+    kind: fc.constant('not_following' as const),
+    listExhausted: fc.boolean(),
+    confirmed: fc.boolean(),
+  }),
   fc.constant<Verdict>({ kind: 'private' }),
-  fc.constant<Verdict>({ kind: 'not_found' }),
+  fc.record({ kind: fc.constant('not_found' as const), confirmed: fc.boolean() }),
   fc.constant<Verdict>({ kind: 'source_error' }),
 );
 
@@ -53,10 +56,13 @@ describe('decideAfterCheck', () => {
   it('never reverses on a source error, an unfinished list or a single private answer', () => {
     fc.assert(
       fc.property(
-        fc.constantFrom<Verdict>(
-          { kind: 'source_error' },
-          { kind: 'not_following', listExhausted: false },
-          { kind: 'private' },
+        fc.oneof(
+          fc.constantFrom<Verdict>({ kind: 'source_error' }, { kind: 'private' }),
+          fc.record({
+            kind: fc.constant('not_following' as const),
+            listExhausted: fc.constant(false),
+            confirmed: fc.boolean(),
+          }),
         ),
         fc.integer({ min: start, max: cap - 1 }),
         policies,
@@ -68,17 +74,48 @@ describe('decideAfterCheck', () => {
     );
   });
 
-  it('reverses on not_following only when the list was read to its end', () => {
+  it('reverses on not_following only when it was confirmed and the list was read to its end', () => {
     fc.assert(
-      fc.property(fc.boolean(), times, policies, kinds, (listExhausted, now, chosen, kind) => {
-        const decision = decideAfterCheck(
-          holdOf(kind),
-          { kind: 'not_following', listExhausted },
-          now,
-          chosen,
-        );
-        expect(decision.kind === 'reverse').toBe(listExhausted);
-      }),
+      fc.property(
+        fc.boolean(),
+        fc.boolean(),
+        times,
+        policies,
+        kinds,
+        (listExhausted, confirmed, now, chosen, kind) => {
+          const decision = decideAfterCheck(
+            holdOf(kind),
+            { kind: 'not_following', listExhausted, confirmed },
+            now,
+            chosen,
+          );
+          expect(decision.kind === 'reverse').toBe(listExhausted && confirmed);
+        },
+      ),
+    );
+  });
+
+  it('treats an unconfirmed negative as no answer: it waits, records the check, never reverses', () => {
+    fc.assert(
+      fc.property(
+        fc.oneof(
+          fc.record({
+            kind: fc.constant('not_following' as const),
+            listExhausted: fc.boolean(),
+            confirmed: fc.constant(false),
+          }),
+          fc.record({ kind: fc.constant('not_found' as const), confirmed: fc.constant(false) }),
+        ),
+        fc.integer({ min: start, max: cap - 1 }),
+        policies,
+        kinds,
+        (verdict, now, chosen, kind) => {
+          expect(decideAfterCheck(holdOf(kind), verdict, now, chosen)).toMatchObject({
+            kind: 'continue',
+            recordsCheck: true,
+          });
+        },
+      ),
     );
   });
 
@@ -86,7 +123,7 @@ describe('decideAfterCheck', () => {
     const reasonFor = (kind: TargetKind) =>
       decideAfterCheck(
         holdOf(kind),
-        { kind: 'not_following', listExhausted: true },
+        { kind: 'not_following', listExhausted: true, confirmed: true },
         gate,
         policy('release'),
       );
@@ -106,7 +143,7 @@ describe('decideAfterCheck', () => {
         } else {
           expect(chosen.outageRelease).toBe('release');
           expect(now >= cap).toBe(true);
-          expect(['source_error', 'not_following']).toContain(verdict.kind);
+          expect(['source_error', 'not_following', 'not_found']).toContain(verdict.kind);
         }
       }),
     );
@@ -192,13 +229,12 @@ describe('decideAfterCheck', () => {
     );
   });
 
-  it('reverses with account_gone on a confirmed missing account at any time', () => {
+  it('reverses with account_gone only on a confirmed missing account, at any time', () => {
     fc.assert(
-      fc.property(times, policies, (now, chosen) => {
-        expect(decideAfterCheck(hold, { kind: 'not_found' }, now, chosen)).toEqual({
-          kind: 'reverse',
-          reason: 'account_gone',
-        });
+      fc.property(fc.boolean(), times, policies, (confirmed, now, chosen) => {
+        const decision = decideAfterCheck(hold, { kind: 'not_found', confirmed }, now, chosen);
+        if (confirmed) expect(decision).toEqual({ kind: 'reverse', reason: 'account_gone' });
+        else expect(decision.kind).not.toBe('reverse');
       }),
     );
   });
