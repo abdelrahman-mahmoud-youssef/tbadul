@@ -20,7 +20,8 @@
     "@engagement-exchange/ledger": "workspace:*",
     "@engagement-exchange/social-accounts": "workspace:*",
     "@engagement-exchange/verification": "workspace:*",
-    "drizzle-orm": "catalog:"
+    "drizzle-orm": "catalog:",
+    "pg-boss": "catalog:"
   },
   "devDependencies": {
     "fast-check": "catalog:",

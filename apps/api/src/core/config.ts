@@ -15,7 +15,7 @@ const order = z
 
 const positiveInt = z.coerce.number().int().positive();
 
-const share = z.coerce.number().min(0).lt(1);
+const share = z.coerce.number().gt(0).max(1);
 
 const rate = z.coerce.number().min(0).max(1);
 

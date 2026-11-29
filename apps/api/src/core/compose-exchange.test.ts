@@ -30,7 +30,23 @@ describe('exchange settings', () => {
         dailyTaskCap: 50,
         plan: { holdPeriodMs: 168 * 3_600_000, checkCount: 2, minGapMs: 12 * 3_600_000 },
       },
+      recheck: {
+        decision: {
+          extensionStepMs: 24 * 3_600_000,
+          maxExtensionMs: 14 * 86_400_000,
+          outageRelease: 'release',
+        },
+        spot: { rate: 0.05, windowMs: 30 * 86_400_000 },
+        batchWindowMs: 6 * 3_600_000,
+        maxPages: 10,
+        spreadMs: 240 * 60_000,
+      },
     });
+  });
+
+  it('keeps the background share of a source budget above zero', () => {
+    expect(readEnv({ ...source, RECHECK_BUDGET_SHARE: '0' }).success).toBe(false);
+    expect(env({ RECHECK_BUDGET_SHARE: '1' }).RECHECK_BUDGET_SHARE).toBe(1);
   });
 
   it('refuses a flag that is neither true nor false', () => {

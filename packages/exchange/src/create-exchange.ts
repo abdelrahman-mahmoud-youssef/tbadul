@@ -10,7 +10,10 @@ import {
   drizzlePlatformAccountIds,
 } from './adapters/campaigns/drizzle-campaign-insights.ts';
 import { drizzleUnitOfWork } from './adapters/drizzle-unit-of-work.ts';
-import { drizzleHoldRepository } from './adapters/holds/drizzle-hold-repository.ts';
+import {
+  drizzleHoldReader,
+  drizzleHoldRepository,
+} from './adapters/holds/drizzle-hold-repository.ts';
 import {
   drizzleOpenTaskWork,
   drizzleTaskReader,
@@ -25,6 +28,8 @@ import { fundCampaignWith } from './application/campaigns/fund-campaign.ts';
 import { lifecycleWith } from './application/campaigns/lifecycle.ts';
 import { readCampaignsWith } from './application/campaigns/read-campaigns.ts';
 import { resolveTargetsWith, type TargetRequest } from './application/campaigns/resolve-targets.ts';
+import { recheckWith, type RecheckPolicy } from './application/holds/recheck.ts';
+import { tickWith } from './application/holds/tick.ts';
 import type { TaskDeps, TaskPolicy } from './application/tasks/deps.ts';
 import {
   cancelReservationWith,
@@ -42,6 +47,7 @@ export interface ExchangeConfig {
   readonly pricing: PricingRule;
   readonly tasks: TaskPolicy;
   readonly trust: TrustPolicy;
+  readonly recheck: RecheckPolicy & { readonly spreadMs: number; readonly tickLimit: number };
 }
 
 export interface ExchangeDeps {
@@ -85,11 +91,32 @@ export const createExchange = (config: ExchangeConfig, deps: ExchangeDeps) => {
   const edit = editCampaignWith(campaignDeps);
   const read = readCampaignsWith(campaignDeps);
   const insights = drizzleCampaignInsights(db);
+  const lifecycle = lifecycleWith(campaignDeps);
+  const trust = trustWith({
+    unitOfWork: drizzleUnitOfWork(db, (tx: Transaction) => ({ trust: drizzleTrustStore(tx) })),
+    clock,
+    policy: config.trust,
+  });
+  const recheck = recheckWith({
+    holds: drizzleHoldReader(db),
+    tasks: taskDeps.reader,
+    unitOfWork: taskDeps.unitOfWork,
+    verifier,
+    clock,
+    random: deps.random,
+    policy: config.recheck,
+    recordStrike: trust.recordStrike,
+    settleCampaign: async (id) => {
+      const closed = await lifecycle.close(id);
+      return closed.ok ? closed : lifecycle.complete(id);
+    },
+  });
+  const sweep = sweepReservationsWith(taskDeps);
 
   return {
     pricing: config.pricing,
     campaigns: {
-      ...lifecycleWith(campaignDeps),
+      ...lifecycle,
       ...read,
       ...insights,
       fund: fundCampaignWith(campaignDeps),
@@ -117,13 +144,20 @@ export const createExchange = (config: ExchangeConfig, deps: ExchangeDeps) => {
       reserve: reserveTaskWith(taskDeps),
       submit: submitTaskWith(taskDeps),
       cancel: cancelReservationWith(taskDeps),
-      sweep: sweepReservationsWith(taskDeps),
+      sweep,
     },
-    trust: trustWith({
-      unitOfWork: drizzleUnitOfWork(db, (tx: Transaction) => ({ trust: drizzleTrustStore(tx) })),
-      clock,
-      policy: config.trust,
-    }),
+    holds: {
+      ...recheck,
+      tick: tickWith({
+        sweepReservations: sweep,
+        endCampaigns: lifecycle.endDue,
+        duePerformers: recheck.duePerformers,
+        random: deps.random,
+        spreadMs: config.recheck.spreadMs,
+        limit: config.recheck.tickLimit,
+      }),
+    },
+    trust,
     users: drizzleUserDirectory(db),
     wallet: drizzleWalletReader(db),
     openWork: drizzleOpenTaskWork(db),

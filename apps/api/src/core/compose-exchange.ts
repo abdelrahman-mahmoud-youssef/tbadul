@@ -40,6 +40,23 @@ export const exchangeConfig = (env: Env): ExchangeConfig => ({
     freezeThreshold: env.STRIKE_FREEZE_THRESHOLD,
     strikeWindowMs: env.STRIKE_WINDOW_DAYS * dayMs,
   },
+  recheck: {
+    decision: {
+      extensionStepMs: env.EXTENSION_STEP_HOURS * hourMs,
+      maxExtensionMs: env.MAX_HOLD_EXTENSION_DAYS * dayMs,
+      backoffMs: env.RECHECK_BATCH_WINDOW_HOURS * hourMs,
+      outageRelease: env.OUTAGE_RELEASE_POLICY,
+    },
+    spot: {
+      rate: env.SPOT_CHECK_RATE,
+      windowMs: env.SPOT_CHECK_WINDOW_DAYS * dayMs,
+      backoffMs: env.RECHECK_BATCH_WINDOW_HOURS * hourMs,
+    },
+    batchWindowMs: env.RECHECK_BATCH_WINDOW_HOURS * hourMs,
+    maxPages: env.RECHECK_MAX_PAGES,
+    spreadMs: env.RECHECK_SPREAD_MINUTES * 60_000,
+    tickLimit: 100,
+  },
 });
 
 export interface ExchangeParts {

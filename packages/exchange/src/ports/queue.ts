@@ -4,7 +4,7 @@ export interface Job {
 }
 
 export interface EnqueueOptions {
-  readonly startAfter?: number;
+  readonly delayMs?: number;
   readonly singletonKey?: string;
 }
 

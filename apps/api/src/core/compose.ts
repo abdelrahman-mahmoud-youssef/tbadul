@@ -103,10 +103,15 @@ const dailyBudgets = (env: Env, sources: AssembledSources): Record<string, Daily
     ],
   ];
   return Object.fromEntries(
-    configured.filter(
-      (entry): entry is [KnownSourceName, DailyBudget] =>
-        entry[1] !== undefined && sources.has(entry[0]),
-    ),
+    configured
+      .filter(
+        (entry): entry is [KnownSourceName, DailyBudget] =>
+          entry[1] !== undefined && sources.has(entry[0]),
+      )
+      .map(([name, budget]) => [
+        name,
+        { ...budget, interactiveShare: 1 - env.RECHECK_BUDGET_SHARE },
+      ]),
   );
 };
 

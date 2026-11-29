@@ -1,6 +1,7 @@
 import { migrationsApplied } from '@engagement-exchange/db';
 import { createApp } from './app.ts';
 import { configErrors, readEnv } from './core/config.ts';
+import { startJobs } from './jobs/start-jobs.ts';
 
 const env = readEnv(process.env);
 if (!env.success) {
@@ -26,6 +27,26 @@ if (refusal !== undefined) {
   app.getHttpAdapter().getInstance().log.error(refusal);
   await app.close();
   process.exit(64);
+}
+
+if (api.exchange !== undefined) {
+  const fastify = app.getHttpAdapter().getInstance();
+  const jobLog = {
+    info: (fields: Record<string, unknown>, message: string) => {
+      fastify.log.info(fields, message);
+    },
+    error: (fields: Record<string, unknown>, message: string) => {
+      fastify.log.error(fields, message);
+    },
+  };
+  await startJobs(env.data, api.exchange, jobLog).then(
+    (stopJobs) => {
+      fastify.addHook('onClose', stopJobs);
+    },
+    (error: unknown) => {
+      jobLog.error({ err: error }, 'job runner did not start: re-checks wait until it does');
+    },
+  );
 }
 
 app.enableShutdownHooks();

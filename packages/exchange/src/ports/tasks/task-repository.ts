@@ -1,6 +1,11 @@
 import type { Platform } from '@engagement-exchange/verification';
 import type { ReversalRecord } from '../../domain/tasks/eligibility.ts';
-import type { HoldState, ResolutionReason, TargetKind } from '../../domain/holds/hold.ts';
+import type {
+  HoldState,
+  ResolutionReason,
+  ReversalReason,
+  TargetKind,
+} from '../../domain/holds/hold.ts';
 import type {
   Performer,
   Reservation,
@@ -68,6 +73,9 @@ export interface TaskCheckRecord {
   readonly checkedAt: number;
 }
 
+export type Settlement =
+  { readonly state: 'released' } | { readonly state: 'reversed'; readonly reason: ReversalReason };
+
 export interface TaskStore {
   lockUser(userId: string): Promise<void>;
   openCount(userId: string): Promise<number>;
@@ -81,7 +89,8 @@ export interface TaskStore {
   markHeld(reservation: Reservation): Promise<Reservation>;
   defer(reservation: Reservation, nextSubmitAt: number): Promise<Reservation>;
   release(reservation: Reservation, state: 'cancelled' | 'expired'): Promise<Reservation>;
-  recordCheck(check: TaskCheckRecord): Promise<void>;
+  settle(reservation: Reservation, settlement: Settlement): Promise<Reservation>;
+  recordCheck(check: TaskCheckRecord): Promise<string>;
   sweepExpired(now: number, limit: number): Promise<number>;
 }
 

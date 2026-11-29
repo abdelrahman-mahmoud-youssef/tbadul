@@ -425,8 +425,23 @@ export const drizzleTaskStore = (db: Executor): TaskStore => {
       return released;
     },
 
+    settle: async (reservation, settlement) => {
+      if (settlement.state === 'released') return transition(reservation, { state: 'released' });
+      const reversed = await transition(reservation, {
+        state: 'reversed',
+        reversalReason: settlement.reason,
+      });
+      await giveBack(reservation.targetId, 1);
+      return reversed;
+    },
+
     recordCheck: async (check) => {
-      await db.insert(taskChecks).values({ ...check, checkedAt: new Date(check.checkedAt) });
+      const [row] = await db
+        .insert(taskChecks)
+        .values({ ...check, checkedAt: new Date(check.checkedAt) })
+        .returning({ id: taskChecks.id });
+      if (row === undefined) throw new Error('task check not stored');
+      return row.id;
     },
 
     sweepExpired: async (now, limit) => {

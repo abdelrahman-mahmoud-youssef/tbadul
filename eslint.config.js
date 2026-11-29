@@ -68,7 +68,7 @@ export default defineConfig(
             },
             {
               from: { element: { type: 'adapters' } },
-              allow: { to: { module: { source: 'drizzle-orm' } } },
+              allow: { to: { module: { source: ['drizzle-orm', 'pg-boss'] } } },
             },
             {
               from: { element: { type: ['application', 'ports', 'adapters', 'testing', 'root'] } },

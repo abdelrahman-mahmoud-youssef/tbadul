@@ -52,6 +52,14 @@ export type {
   CampaignScope,
 } from './ports/campaigns/campaign-repository.ts';
 export type { EnqueueOptions, Job, JobQueue } from './ports/queue.ts';
+export { startPgBossQueue, type StartedQueue } from './adapters/pgboss/pgboss-queue.ts';
+export type { RecheckPolicy, RecheckSummary } from './application/holds/recheck.ts';
+export {
+  recheckJob,
+  tickJob,
+  type RecheckJob,
+  type TickSummary,
+} from './application/holds/tick.ts';
 export type { UnitOfWork } from './ports/unit-of-work.ts';
 export type { ExchangeVerifier } from './ports/verifier.ts';
 export { drizzleHoldRepository } from './adapters/holds/drizzle-hold-repository.ts';

@@ -1,0 +1,539 @@
+import { randomUUID } from 'node:crypto';
+import {
+  accountClaims,
+  auth_users,
+  campaignTargets,
+  campaigns,
+  createDatabase,
+  holds,
+  ledgerEntries,
+  ledgerPostings,
+  linkedAccounts,
+  platformAccounts,
+  reservations,
+  strikes,
+  taskChecks,
+  type Database,
+  type DatabaseClient,
+} from '@engagement-exchange/db';
+import { providedDatabaseUrl } from '@engagement-exchange/db/testing';
+import { drizzleLedger, type AccountRef } from '@engagement-exchange/ledger';
+import {
+  accountId,
+  type Check,
+  type CheckOf,
+  type PerformerRecheck,
+  type Verdict,
+  type VerifyOptions,
+} from '@engagement-exchange/verification';
+import { manualClock } from '@engagement-exchange/verification/testing';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { recheckJob, type RecheckJob } from './application/holds/tick.ts';
+import { createExchange, type Exchange } from './create-exchange.ts';
+import type { ExchangeVerifier } from './ports/verifier.ts';
+
+type Answer =
+  | { readonly outcome: 'verified' | 'private' | 'source_error' }
+  | {
+      readonly outcome: 'not_following';
+      readonly listExhausted: boolean;
+      readonly confirmed: boolean;
+    }
+  | { readonly outcome: 'not_found'; readonly confirmed: boolean };
+
+const databaseUrl = providedDatabaseUrl();
+const hour = 3_600_000;
+const day = 24 * hour;
+const verified: Answer = { outcome: 'verified' };
+const unfollowed: Answer = { outcome: 'not_following', listExhausted: true, confirmed: true };
+
+describe.skipIf(databaseUrl === null)(
+  'the re-check engine on PostgreSQL',
+  () => {
+    let client: DatabaseClient;
+    let db: Database;
+    let exchange: Exchange;
+    const clock = manualClock(Date.UTC(2026, 2, 1));
+    let randomValue = 0.5;
+    const answers = new Map<string, Answer>();
+    const recheckCalls: { recheck: PerformerRecheck; options: VerifyOptions | undefined }[] = [];
+
+    const answerFor = (performer: string): Answer => answers.get(performer) ?? verified;
+
+    const listVerdict = (check: CheckOf<'follows'> | CheckOf<'liked'>): Verdict<'follows'> => {
+      const answer = answerFor(check.performer.value);
+      const base = { check: check as CheckOf<'follows'>, attempts: [] };
+      switch (answer.outcome) {
+        case 'verified':
+          return {
+            ...base,
+            outcome: 'verified',
+            source: 'scraper',
+            evidence: { pagesRead: 1, listExhausted: true, entriesRead: 3 },
+          };
+        case 'not_following':
+          return {
+            ...base,
+            outcome: 'not_following',
+            source: 'scraper',
+            confirmed: answer.confirmed,
+            evidence: { pagesRead: 2, listExhausted: answer.listExhausted, entriesRead: 40 },
+          };
+        case 'not_found':
+          return { ...base, outcome: 'not_found', source: 'scraper', confirmed: answer.confirmed };
+        case 'private':
+          return { ...base, outcome: 'private', source: 'scraper' };
+        case 'source_error':
+          return { ...base, outcome: 'source_error' };
+      }
+    };
+
+    const verifier: ExchangeVerifier = {
+      verify: ((check: Check) =>
+        Promise.resolve(
+          check.kind === 'profile'
+            ? {
+                check,
+                attempts: [],
+                outcome: 'verified',
+                source: 'scraper',
+                evidence: {
+                  accountId: check.subjectId ?? accountId('tiktok', `ext_${check.subject.value}`),
+                  bio: '',
+                  isPrivate: false,
+                  followingCount: 40,
+                },
+              }
+            : listVerdict(check),
+        )) as ExchangeVerifier['verify'],
+      verifyPerformer: (recheck, options) => {
+        recheckCalls.push({ recheck, options });
+        return Promise.resolve({
+          follows: recheck.follows.map((target) =>
+            listVerdict({ kind: 'follows', performer: recheck.performer, ...target }),
+          ),
+          liked: recheck.liked.map(
+            (content) =>
+              listVerdict({
+                kind: 'liked',
+                performer: recheck.performer,
+                content,
+              }) as unknown as Verdict<'liked'>,
+          ),
+        });
+      },
+    };
+
+    beforeAll(() => {
+      client = createDatabase(databaseUrl ?? '');
+      db = client.db;
+      exchange = createExchange(
+        {
+          pricing: {
+            feeRateBps: 2000n,
+            feeMinMinor: 100n,
+            rewardMinMinor: { follow: 50n, like: 25n, comment: 100n },
+          },
+          tasks: {
+            reservationTtlMs: 15 * 60_000,
+            maxOpenReservations: 5,
+            dailyTaskCap: 50,
+            throttleRate: 0.3,
+            throttleMinSample: 10,
+            reversalWindowMs: 30 * day,
+            cooldown: { stepsMs: [30_000], afterwardsMs: 60_000 },
+            plan: { holdPeriodMs: 7 * day, checkCount: 2, minGapMs: 12 * hour },
+          },
+          trust: { freezeThreshold: 3, strikeWindowMs: 30 * day },
+          recheck: {
+            decision: {
+              extensionStepMs: day,
+              maxExtensionMs: 14 * day,
+              backoffMs: 6 * hour,
+              outageRelease: 'release',
+            },
+            spot: { rate: 0.05, windowMs: 30 * day, backoffMs: 6 * hour },
+            batchWindowMs: 6 * hour,
+            maxPages: 10,
+            spreadMs: 4 * hour,
+            tickLimit: 100,
+          },
+        },
+        { db, verifier, clock, random: () => randomValue },
+      );
+    });
+
+    afterAll(async () => {
+      await client.close();
+    });
+
+    beforeEach(() => {
+      answers.clear();
+      recheckCalls.length = 0;
+      randomValue = 0.5;
+    });
+
+    const ledger = () => drizzleLedger(db);
+    const balance = async (account: AccountRef) => (await ledger().balanceOf(account, 'EGP')).minor;
+
+    const newUser = async (): Promise<string> => {
+      const [user] = await db
+        .insert(auth_users)
+        .values({ name: 'user', email: `${randomUUID()}@example.test`, updatedAt: new Date() })
+        .returning({ id: auth_users.id });
+      return user?.id ?? '';
+    };
+
+    const newAccount = async () => {
+      const handle = `acct_${randomUUID().slice(0, 8)}`;
+      const [row] = await db
+        .insert(platformAccounts)
+        .values({
+          platform: 'tiktok',
+          externalId: randomUUID(),
+          handle,
+          followingVisible: true,
+          likesVisible: true,
+        })
+        .returning({ id: platformAccounts.id });
+      return { id: row?.id ?? '', handle };
+    };
+
+    const performer = async () => {
+      const userId = await newUser();
+      const account = await newAccount();
+      const now = new Date(clock.now());
+      const [claim] = await db
+        .insert(accountClaims)
+        .values({
+          userId,
+          platform: 'tiktok',
+          platformAccountId: account.id,
+          handle: account.handle,
+          state: 'verified',
+          eligibility: {},
+          nextVerifyAt: now,
+          startedAt: now,
+          expiresAt: now,
+        })
+        .returning({ id: accountClaims.id });
+      await db.insert(linkedAccounts).values({
+        userId,
+        platform: 'tiktok',
+        platformAccountId: account.id,
+        status: 'active',
+        linkedAt: now,
+        claimId: claim?.id ?? '',
+      });
+      return { userId, claimId: claim?.id ?? '', ...account };
+    };
+
+    type Performer = Awaited<ReturnType<typeof performer>>;
+
+    const fundedCampaign = async (slots: number, reward = 500n) => {
+      const advertiserId = await newUser();
+      await ledger().postEntry({
+        idempotencyKey: randomUUID(),
+        kind: 'adjust',
+        ref: { type: 'test', id: advertiserId },
+        currency: 'EGP',
+        postings: [
+          { account: { kind: 'provider_clearing', provider: 'manual' }, minor: -1_000_000n },
+          { account: { kind: 'user_wallet', userId: advertiserId }, minor: 1_000_000n },
+        ],
+      });
+      const campaign = await exchange.campaigns.create({
+        advertiserUserId: advertiserId,
+        platform: 'tiktok',
+        title: 'follow us',
+        endsAt: null,
+        targets: [
+          {
+            kind: 'follow',
+            account: `brand_${randomUUID().slice(0, 8)}`,
+            slots,
+            rewardMinor: reward,
+          },
+        ],
+      });
+      if (!campaign.ok) throw new Error(JSON.stringify(campaign.error));
+      const funded = await exchange.campaigns.fund(campaign.value.id, advertiserId);
+      if (!funded.ok) throw new Error(JSON.stringify(funded.error));
+      return {
+        advertiserId,
+        campaignId: funded.value.id,
+        targetId: funded.value.targets[0]?.id ?? '',
+      };
+    };
+
+    const held = async (p: Performer, targetId: string) => {
+      answers.set(p.handle, unfollowed);
+      const reserved = await exchange.tasks.reserve({
+        userId: p.userId,
+        targetId,
+        claimId: p.claimId,
+      });
+      if (!reserved.ok) throw new Error(JSON.stringify(reserved.error));
+      answers.set(p.handle, verified);
+      const submitted = await exchange.tasks.submit(reserved.value.id, p.userId);
+      if (!submitted.ok || submitted.value.outcome !== 'verified') {
+        throw new Error(JSON.stringify(submitted));
+      }
+      return reserved.value.id;
+    };
+
+    const queued: RecheckJob[] = [];
+    const tick = async () => {
+      queued.length = 0;
+      await exchange.holds.tick({
+        enqueue: (name, payload) => {
+          expect(name).toBe(recheckJob);
+          queued.push(payload as RecheckJob);
+          return Promise.resolve('job');
+        },
+      });
+      for (const job of queued)
+        await exchange.holds.recheckPerformer(job.performerPlatformAccountId);
+      return queued.length;
+    };
+
+    const holdOf = async (reservationId: string) =>
+      (await db.select().from(holds)).find((row) => row.reservationId === reservationId);
+
+    const reservationRow = async (id: string) =>
+      (await db.select().from(reservations)).find((row) => row.id === id);
+
+    const checksOf = async (reservationId: string) =>
+      (await db.select().from(taskChecks)).filter((row) => row.reservationId === reservationId);
+
+    const slotsTaken = async (targetId: string) =>
+      (await db.select().from(campaignTargets)).find((row) => row.id === targetId)?.slotsTaken;
+
+    const campaignState = async (id: string) =>
+      (await db.select().from(campaigns)).find((row) => row.id === id)?.state;
+
+    it('releases a hold at its end: the reward reaches the wallet once and the campaign completes', async () => {
+      const { campaignId, targetId } = await fundedCampaign(1);
+      const p = await performer();
+      const reservationId = await held(p, targetId);
+      const escrowBefore = await balance({ kind: 'campaign_escrow', campaignId });
+
+      clock.advance(7 * day);
+      await tick();
+      await tick();
+
+      expect(await holdOf(reservationId)).toMatchObject({
+        state: 'released',
+        resolutionReason: 'verified',
+        spotCheckAt: null,
+      });
+      expect((await reservationRow(reservationId))?.state).toBe('released');
+      await expect(balance({ kind: 'user_wallet', userId: p.userId })).resolves.toBe(500n);
+      await expect(balance({ kind: 'user_pending', userId: p.userId })).resolves.toBe(0n);
+      const hold = await holdOf(reservationId);
+      const entries = (await db.select().from(ledgerEntries)).filter(
+        (row) => row.idempotencyKey === `release:${hold?.id ?? ''}`,
+      );
+      expect(entries).toHaveLength(1);
+      const legs = (await db.select().from(ledgerPostings))
+        .filter((row) => row.entryId === entries[0]?.id)
+        .map((row) => row.amount)
+        .sort((a, b) => (a < b ? -1 : 1));
+      expect(legs).toEqual([-500n, -100n, 100n, 500n]);
+      expect(escrowBefore).toBe(100n);
+      await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(0n);
+      await expect(campaignState(campaignId)).resolves.toBe('completed');
+      expect((await checksOf(reservationId)).map((row) => [row.purpose, row.outcome])).toEqual([
+        ['submit', 'verified'],
+        ['gate', 'verified'],
+      ]);
+      expect(recheckCalls[0]?.options).toEqual({ priority: 'background', pageCap: 10 });
+      expect(recheckCalls[0]?.recheck.performerFollowingCount).toBe(40);
+    });
+
+    it('reverses a confirmed unfollow read to its end: the reward goes back to escrow and the slot reopens', async () => {
+      const { campaignId, targetId } = await fundedCampaign(2);
+      const p = await performer();
+      const reservationId = await held(p, targetId);
+      const escrowHeld = await balance({ kind: 'campaign_escrow', campaignId });
+
+      answers.set(p.handle, unfollowed);
+      clock.advance(7 * day);
+      await tick();
+      await tick();
+
+      expect(await holdOf(reservationId)).toMatchObject({
+        state: 'reversed',
+        resolutionReason: 'unfollowed',
+      });
+      expect(await reservationRow(reservationId)).toMatchObject({
+        state: 'reversed',
+        reversalReason: 'unfollowed',
+      });
+      await expect(balance({ kind: 'user_pending', userId: p.userId })).resolves.toBe(0n);
+      await expect(balance({ kind: 'user_wallet', userId: p.userId })).resolves.toBe(0n);
+      await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(
+        escrowHeld + 500n,
+      );
+      await expect(slotsTaken(targetId)).resolves.toBe(0);
+      await expect(campaignState(campaignId)).resolves.toBe('active');
+      expect((await db.select().from(strikes)).some((row) => row.userId === p.userId)).toBe(false);
+
+      const next = await performer();
+      await expect(held(next, targetId)).resolves.toBeTypeOf('string');
+    });
+
+    it('never reverses a negative that one source gave, that a short list gave, or that came with an outage', async () => {
+      const { campaignId, targetId } = await fundedCampaign(4);
+      const lone = await performer();
+      const short = await performer();
+      const down = await performer();
+      const hidden = await performer();
+      const ids = [
+        await held(lone, targetId),
+        await held(short, targetId),
+        await held(down, targetId),
+        await held(hidden, targetId),
+      ];
+      answers.set(lone.handle, { outcome: 'not_following', listExhausted: true, confirmed: false });
+      answers.set(short.handle, {
+        outcome: 'not_following',
+        listExhausted: false,
+        confirmed: true,
+      });
+      answers.set(down.handle, { outcome: 'source_error' });
+      answers.set(hidden.handle, { outcome: 'private' });
+      const escrow = await balance({ kind: 'campaign_escrow', campaignId });
+
+      clock.advance(7 * day);
+      await tick();
+
+      for (const id of ids) expect((await holdOf(id))?.state).toBe('holding');
+      expect((await checksOf(ids[0] ?? '')).at(-1)?.outcome).toBe('inconclusive');
+      expect((await checksOf(ids[1] ?? '')).at(-1)?.outcome).toBe('inconclusive');
+      expect((await checksOf(ids[2] ?? '')).map((row) => row.purpose)).toEqual(['submit']);
+      expect((await checksOf(ids[3] ?? '')).at(-1)?.outcome).toBe('private');
+      expect(await holdOf(ids[3] ?? '')).toMatchObject({ blockedReason: 'private' });
+      await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(escrow);
+      await expect(slotsTaken(targetId)).resolves.toBe(4);
+    });
+
+    it('extends a hidden list up to the cap, then reverses it as unverifiable', async () => {
+      const { campaignId, targetId } = await fundedCampaign(1);
+      const p = await performer();
+      const reservationId = await held(p, targetId);
+      answers.set(p.handle, { outcome: 'private' });
+
+      clock.advance(7 * day);
+      await tick();
+      expect(await holdOf(reservationId)).toMatchObject({ state: 'holding' });
+      clock.advance(7 * day);
+      await tick();
+      expect(await holdOf(reservationId)).toMatchObject({ state: 'holding' });
+      clock.advance(8 * day);
+      await tick();
+
+      expect(await holdOf(reservationId)).toMatchObject({
+        state: 'reversed',
+        resolutionReason: 'unverifiable',
+      });
+      await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(600n);
+    });
+
+    it('waits through an outage, then releases on the outage policy and queues a spot check', async () => {
+      const { targetId } = await fundedCampaign(1);
+      const p = await performer();
+      const reservationId = await held(p, targetId);
+      answers.set(p.handle, { outcome: 'source_error' });
+
+      clock.advance(7 * day);
+      await tick();
+      const waiting = await holdOf(reservationId);
+      expect(waiting).toMatchObject({ state: 'holding' });
+      expect(waiting?.nextCheckAt.getTime()).toBe(clock.now() + 6 * hour);
+
+      clock.advance(15 * day);
+      await tick();
+
+      const released = await holdOf(reservationId);
+      expect(released).toMatchObject({ state: 'released', resolutionReason: 'unverified_cap' });
+      expect(released?.spotCheckAt?.getTime()).toBe(clock.now() + 6 * hour);
+      await expect(balance({ kind: 'user_wallet', userId: p.userId })).resolves.toBe(500n);
+    });
+
+    it('asks the verifier once per performer for every hold in the batch window', async () => {
+      const p = await performer();
+      const targets = [await fundedCampaign(1), await fundedCampaign(1), await fundedCampaign(1)];
+      const ids: string[] = [];
+      for (const { targetId } of targets) ids.push(await held(p, targetId));
+      answers.set(p.handle, verified);
+
+      clock.advance(7 * day);
+      await tick();
+
+      const calls = recheckCalls.filter((call) => call.recheck.performer.value === p.handle);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.recheck.follows).toHaveLength(3);
+      for (const id of ids) expect((await holdOf(id))?.state).toBe('released');
+    });
+
+    it('records a strike for an unfollow a spot check confirms, without taking the reward back', async () => {
+      const { targetId } = await fundedCampaign(1);
+      const p = await performer();
+      const reservationId = await held(p, targetId);
+      randomValue = 0.01;
+
+      clock.advance(7 * day);
+      await tick();
+      expect((await holdOf(reservationId))?.spotCheckAt).not.toBeNull();
+
+      answers.set(p.handle, { outcome: 'source_error' });
+      clock.advance(day);
+      await tick();
+      expect((await holdOf(reservationId))?.spotCheckAt).not.toBeNull();
+
+      answers.set(p.handle, unfollowed);
+      clock.advance(day);
+      await tick();
+
+      expect((await holdOf(reservationId))?.spotCheckAt).toBeNull();
+      const recorded = (await db.select().from(strikes)).filter((row) => row.userId === p.userId);
+      expect(recorded).toMatchObject([{ reservationId, reason: 'unfollowed_after_hold' }]);
+      expect(recorded[0]?.taskCheckId).toBe((await checksOf(reservationId)).at(-1)?.id);
+      await expect(balance({ kind: 'user_wallet', userId: p.userId })).resolves.toBe(500n);
+      expect((await checksOf(reservationId)).at(-1)).toMatchObject({
+        purpose: 'spot',
+        outcome: 'not_following',
+      });
+    });
+
+    it('keeps the escrow whole when an advertiser cancels while a hold is reversed', async () => {
+      const { advertiserId, campaignId, targetId } = await fundedCampaign(2);
+      const reversing = await performer();
+      const keeping = await performer();
+      await held(reversing, targetId);
+      const kept = await held(keeping, targetId);
+      const walletAfterFunding = await balance({ kind: 'user_wallet', userId: advertiserId });
+      answers.set(reversing.handle, unfollowed);
+      answers.set(keeping.handle, { outcome: 'source_error' });
+
+      clock.advance(7 * day);
+      await Promise.all([exchange.campaigns.cancel(campaignId, advertiserId), tick()]);
+      await expect(campaignState(campaignId)).resolves.toBe('cancelling');
+
+      answers.set(keeping.handle, verified);
+      clock.advance(day);
+      await tick();
+
+      expect((await holdOf(kept))?.state).toBe('released');
+      await expect(campaignState(campaignId)).resolves.toBe('cancelled');
+      await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(0n);
+      await expect(balance({ kind: 'user_wallet', userId: advertiserId })).resolves.toBe(
+        walletAfterFunding + 600n,
+      );
+      await expect(balance({ kind: 'user_wallet', userId: keeping.userId })).resolves.toBe(500n);
+      await expect(balance({ kind: 'user_wallet', userId: reversing.userId })).resolves.toBe(0n);
+    });
+  },
+  120_000,
+);
