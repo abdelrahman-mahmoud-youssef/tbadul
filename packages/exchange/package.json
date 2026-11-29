@@ -16,8 +16,10 @@
     "test": "vitest run --passWithNoTests --exclude \"**/*.live.test.ts\""
   },
   "dependencies": {
+    "@engagement-exchange/db": "workspace:*",
     "@engagement-exchange/ledger": "workspace:*",
-    "@engagement-exchange/verification": "workspace:*"
+    "@engagement-exchange/verification": "workspace:*",
+    "drizzle-orm": "catalog:"
   },
   "devDependencies": {
     "fast-check": "catalog:",
