@@ -1,0 +1,179 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
+import messages from '../messages/ar.json' with { type: 'json' };
+import { control, ensurePool, poolHandle, tick } from './control';
+import { webOrigin } from './origins';
+import { signInAs } from './session';
+
+test.describe.configure({ mode: 'serial' });
+
+const day = 86_400_000;
+const headers = { origin: webOrigin };
+
+interface Person {
+  readonly page: Page;
+  readonly request: APIRequestContext;
+  readonly email: string;
+}
+
+const person = async (browser: Browser): Promise<Person> => {
+  const context = await browser.newContext({ locale: 'ar' });
+  const page = await context.newPage();
+  const email = await signInAs(page.request, 'user');
+  return { page, request: page.request, email };
+};
+
+const advertiser = async (browser: Browser, credit = '100000'): Promise<Person> => {
+  const someone = await person(browser);
+  await control('/credit', { email: someone.email, amountMinor: credit });
+  return someone;
+};
+
+const performer = async (browser: Browser): Promise<Person & { readonly handle: string }> => {
+  const someone = await person(browser);
+  const handle = `performer_${randomUUID().slice(0, 8)}`;
+  await ensurePool();
+  const started = await someone.request.post('/api/claims', {
+    headers,
+    data: { platform: 'tiktok', account: handle },
+  });
+  expect(started.status()).toBe(201);
+  const { claim } = (await started.json()) as {
+    claim: { id: string; verificationAccount?: { handle: string } };
+  };
+  await control('/follows', {
+    performer: handle,
+    target: claim.verificationAccount?.handle ?? poolHandle,
+  });
+  await control('/clock/advance', { ms: 30_000 });
+  const verified = await someone.request.post(`/api/claims/${claim.id}/verify`, { headers });
+  expect(verified.ok()).toBe(true);
+  return { ...someone, handle };
+};
+
+const availableMinor = async (someone: Person): Promise<string> => {
+  const reply = await someone.request.get('/api/wallet');
+  return ((await reply.json()) as { wallet: { available: { amountMinor: string } } }).wallet
+    .available.amountMinor;
+};
+
+const createFunded = async (owner: Person, slots: number): Promise<string> => {
+  const brand = `brand_${randomUUID().slice(0, 8)}`;
+  const { page } = owner;
+  await page.goto('/campaigns/new');
+  await page.getByLabel(messages.campaigns.titleLabel).fill(`Follow ${brand}`);
+  await page.getByLabel(messages.campaigns.accountLabel).fill(brand);
+  await page.getByLabel(messages.campaigns.slotsLabel).fill(String(slots));
+  await page.getByLabel(messages.campaigns.rewardLabel).fill('5');
+  await page.getByRole('button', { name: messages.campaigns.save }).click();
+  await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]{36}$/);
+  await page.getByRole('button', { name: messages.campaigns.fund }).click();
+  await expect(page.getByText(messages.exchange.campaignStates.active).first()).toBeVisible();
+  return brand;
+};
+
+const reserveAndFollow = async (
+  someone: Person & { readonly handle: string },
+  brand: string,
+): Promise<void> => {
+  const { page } = someone;
+  await page.goto('/tasks');
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: `@${brand}` })
+    .getByRole('button', { name: messages.tasks.reserve })
+    .click();
+  await expect(page).toHaveURL(/\/tasks\/[0-9a-f-]{36}$/);
+  await control('/follows', { performer: someone.handle, target: brand });
+  await page.getByRole('button', { name: messages.tasks.verify }).click();
+  await expect(page.getByRole('heading', { name: messages.tasks.heldTitle })).toBeVisible();
+};
+
+const endTheHold = async (): Promise<void> => {
+  await control('/clock/advance', { ms: 7 * day + 60_000 });
+  expect(await tick()).toBe(true);
+};
+
+test('funds a campaign, holds the reward of a follow and releases it after seven days', async ({
+  browser,
+}) => {
+  const owner = await advertiser(browser);
+  const brand = await createFunded(owner, 1);
+  const doer = await performer(browser);
+
+  await reserveAndFollow(doer, brand);
+  expect(await availableMinor(doer)).toBe('0');
+  await endTheHold();
+
+  await doer.page.goto('/history');
+  await expect(doer.page.getByText(messages.exchange.reservationStates.released)).toBeVisible();
+  expect(await availableMinor(doer)).toBe('500');
+  await owner.page.reload();
+  await expect(
+    owner.page.getByText(messages.exchange.campaignStates.completed).first(),
+  ).toBeVisible();
+});
+
+test('reverses a hold when the follow is withdrawn and opens the slot again', async ({
+  browser,
+}) => {
+  const owner = await advertiser(browser);
+  const brand = await createFunded(owner, 1);
+  const doer = await performer(browser);
+
+  await reserveAndFollow(doer, brand);
+  await control('/unfollows', { performer: doer.handle, target: brand });
+  await endTheHold();
+
+  await doer.page.goto('/history');
+  await expect(doer.page.getByText(messages.exchange.reversalReasons.unfollowed)).toBeVisible();
+  expect(await availableMinor(doer)).toBe('0');
+  const next = await performer(browser);
+  await next.page.goto('/tasks');
+  await expect(next.page.getByRole('listitem').filter({ hasText: `@${brand}` })).toBeVisible();
+});
+
+test('cancels a funded campaign and refunds what nobody took', async ({ browser }) => {
+  const owner = await advertiser(browser);
+  await createFunded(owner, 2);
+  expect(await availableMinor(owner)).toBe('98800');
+
+  await owner.page.getByRole('button', { name: messages.campaigns.cancel }).click();
+  await owner.page.getByRole('button', { name: messages.campaigns.confirmCancel }).click();
+
+  await expect(
+    owner.page.getByText(messages.exchange.campaignStates.cancelled).first(),
+  ).toBeVisible();
+  expect(await availableMinor(owner)).toBe('100000');
+});
+
+test('gives the last slot to exactly one of two performers racing for it', async ({ browser }) => {
+  const owner = await advertiser(browser);
+  const brand = await createFunded(owner, 1);
+  const racers = [await performer(browser), await performer(browser)];
+  for (const racer of racers) await racer.page.goto('/tasks');
+
+  await Promise.all(
+    racers.map((racer) =>
+      racer.page
+        .getByRole('listitem')
+        .filter({ hasText: `@${brand}` })
+        .getByRole('button', { name: messages.tasks.reserve })
+        .click(),
+    ),
+  );
+
+  const landed = await Promise.all(
+    racers.map((racer) =>
+      racer.page.waitForURL(/\/tasks\/[0-9a-f-]{36}$/, { timeout: 15_000 }).then(
+        () => true,
+        () => false,
+      ),
+    ),
+  );
+  expect(landed.filter(Boolean)).toHaveLength(1);
+  const loser = racers[landed.indexOf(false)];
+  if (loser !== undefined) {
+    await expect(loser.page.getByText(messages.errors.target_full)).toBeVisible();
+  }
+});

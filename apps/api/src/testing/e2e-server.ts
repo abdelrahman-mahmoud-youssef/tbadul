@@ -2,7 +2,9 @@ import { createServer, type IncomingMessage } from 'node:http';
 import { startTestDatabase } from '@engagement-exchange/db/testing/database';
 import { z } from 'zod';
 import { createApp } from '../app.ts';
-import { createWorld, follow, promoteToAdmin, sourcesOf, worldEnv } from './world.ts';
+import { randomUUID } from 'node:crypto';
+import { recheckJob, type RecheckJob } from '@engagement-exchange/exchange';
+import { createWorld, follow, promoteToAdmin, sourcesOf, unfollow, worldEnv } from './world.ts';
 
 const settings = z
   .object({
@@ -28,6 +30,8 @@ if (!created.ok) {
   throw new Error(created.error);
 }
 const { app, api } = created.value;
+const { exchange } = api;
+if (exchange === undefined) throw new Error('the end-to-end server needs the exchange');
 await app.listen({ port: settings.E2E_API_PORT, host });
 
 const handle = z.string().min(1);
@@ -44,6 +48,7 @@ const commands = {
   failing: z.object({ handle, failing: z.boolean() }),
   advance: z.object({ ms: z.number().int().positive() }),
   admin: z.object({ email: z.email() }),
+  credit: z.object({ email: z.email(), amountMinor: z.coerce.bigint().positive() }),
 };
 
 const shutdown = async (): Promise<void> => {
@@ -67,6 +72,37 @@ const routes: Record<string, (body: unknown) => unknown> = {
   'POST /follows': (body) => {
     const { performer, target } = commands.follow.parse(body);
     follow(world, performer, target);
+  },
+  'POST /unfollows': (body) => {
+    const { performer, target } = commands.follow.parse(body);
+    unfollow(world, performer, target);
+  },
+  'POST /tick': async () => {
+    const queued: RecheckJob[] = [];
+    const tick = await exchange.holds.tick({
+      enqueue: (name, payload) => {
+        if (name === recheckJob) queued.push(payload as RecheckJob);
+        return Promise.resolve(undefined);
+      },
+    });
+    const rechecks = [];
+    for (const job of queued) {
+      rechecks.push(await exchange.holds.recheckPerformer(job.performerPlatformAccountId));
+    }
+    return { tick, rechecks, invariants: await exchange.reconcile() };
+  },
+  'POST /credit': async (body) => {
+    const { email, amountMinor } = commands.credit.parse(body);
+    const user = await exchange.users.byEmail(email);
+    if (user === undefined) throw new Error('no such user');
+    const credited = await exchange.trust.credit({
+      reference: randomUUID(),
+      userId: user.id,
+      amountMinor,
+      memo: 'end-to-end seed',
+      actorUserId: user.id,
+    });
+    if (!credited.ok) throw new Error(credited.error.kind);
   },
   'POST /follows-everyone': (body) => {
     world.followsEveryone.add(commands.account.parse(body).handle);

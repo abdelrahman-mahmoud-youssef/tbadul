@@ -19,3 +19,13 @@ export const syncClock = async (): Promise<void> => {
 export const poolHandle = 'verifier_pool';
 
 export const ensurePool = (): Promise<void> => control('/pool', { handle: poolHandle });
+
+export const tick = async (): Promise<boolean> => {
+  const response = await fetch(`${controlOrigin}/tick`, {
+    method: 'POST',
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!response.ok) throw new Error(`/tick answered ${response.status}`);
+  return z.object({ invariants: z.object({ ok: z.boolean() }) }).parse(await response.json())
+    .invariants.ok;
+};

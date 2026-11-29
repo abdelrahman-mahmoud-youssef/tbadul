@@ -48,6 +48,10 @@ export const createWorld = (startsAt = Date.UTC(2026, 10, 7)): World => ({
   entered: { count: 0 },
 });
 
+export const unfollow = (world: World, performer: string, target: string): void => {
+  world.following.get(performer)?.delete(target);
+};
+
 export const follow = (world: World, performer: string, target: string): void => {
   const followed = world.following.get(performer) ?? new Set<string>();
   followed.add(target);
@@ -95,6 +99,7 @@ export const sourcesOf = (world: World): AssembledSources => {
               isPrivate: profile.isPrivate ?? false,
               followingVisible: true,
               followerCount: profile.followerCount ?? 100,
+              followingCount: world.following.get(handle)?.size ?? 0,
               videoCount: 10,
               latestPostAt: world.clock.now() - dayMs,
             },
