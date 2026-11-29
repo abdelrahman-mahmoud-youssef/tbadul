@@ -17,7 +17,10 @@ const host = '127.0.0.1';
 const database = await startTestDatabase();
 const world = createWorld(Date.now());
 const created = await createApp(
-  worldEnv({ databaseUrl: database.connectionString, webOrigin: settings.E2E_WEB_ORIGIN }),
+  worldEnv(
+    { databaseUrl: database.connectionString, webOrigin: settings.E2E_WEB_ORIGIN },
+    { EXCHANGE_ENABLED: 'true' },
+  ),
   { parts: { sources: sourcesOf(world), clock: world.clock } },
 );
 if (!created.ok) {

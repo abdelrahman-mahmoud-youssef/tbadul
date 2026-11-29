@@ -65,6 +65,22 @@ describe.skipIf(databaseUrl === null)('campaigns and wallet', () => {
     return parsed(campaignResponse, reply).campaign;
   };
 
+  it('publishes the pricing rule the create form previews', async () => {
+    const reply = await call(test.app, 'GET', '/api/campaigns/pricing', {
+      cookie: advertiser.cookie,
+    });
+
+    expect(reply.body).toEqual({
+      feeRateBps: 2000,
+      feeMin: { amountMinor: '100', currency: 'EGP' },
+      rewardMin: {
+        follow: { amountMinor: '50', currency: 'EGP' },
+        like: { amountMinor: '25', currency: 'EGP' },
+        comment: { amountMinor: '100', currency: 'EGP' },
+      },
+    });
+  });
+
   it('creates a draft with the fee and budget computed from the reward', async () => {
     const handle = uniqueHandle('brand');
 

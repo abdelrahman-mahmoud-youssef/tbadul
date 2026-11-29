@@ -86,6 +86,13 @@ export const campaign = z.object({
 });
 export type Campaign = z.infer<typeof campaign>;
 
+export const pricingResponse = z.object({
+  feeRateBps: z.number().int().min(0).max(10_000),
+  feeMin: moneyJson,
+  rewardMin: z.object({ follow: moneyJson, like: moneyJson, comment: moneyJson }),
+});
+export type PricingResponse = z.infer<typeof pricingResponse>;
+
 export const campaignIdParam = z.uuid();
 
 export const campaignResponse = z.object({ campaign });

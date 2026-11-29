@@ -10,7 +10,11 @@
   "nav": {
     "label": "التنقل الرئيسي",
     "accounts": "حساباتي",
-    "admin": "الإدارة"
+    "admin": "الإدارة",
+    "tasks": "المهام",
+    "campaigns": "حملاتي",
+    "wallet": "المحفظة",
+    "history": "السجل"
   },
   "theme": {
     "toDark": "التبديل إلى المظهر الداكن",
@@ -238,6 +242,98 @@
     "fallbacksTitle": "الرجوع إلى المصادر البديلة",
     "fallbacksLead": "عدد المرات التي لم يجب فيها مصدر فانتقلنا إلى التالي، لكل ساعة.",
     "fallbacksEmpty": "لم يحدث رجوع إلى مصدر بديل بعد."
+  },
+  "exchange": {
+    "kinds": {
+      "follow": "متابعة",
+      "like": "إعجاب",
+      "comment": "تعليق"
+    },
+    "campaignStates": {
+      "draft": "مسودة",
+      "active": "نشطة",
+      "paused": "متوقفة مؤقتًا",
+      "cancelling": "قيد الإلغاء",
+      "cancelled": "ملغاة",
+      "completed": "مكتملة",
+      "suspended": "معلّقة من الإدارة"
+    },
+    "holdStates": {
+      "holding": "قيد المراجعة",
+      "released": "مدفوعة",
+      "reversed": "مسترجعة"
+    },
+    "entryKinds": {
+      "adjust": "رصيد من الإدارة",
+      "fund": "تمويل حملة",
+      "release": "مكافأة مدفوعة",
+      "cancel_refund": "استرداد عند إلغاء حملة",
+      "sweep": "استرداد باقي حملة"
+    }
+  },
+  "campaigns": {
+    "title": "حملاتي",
+    "create": "أنشئ حملة",
+    "emptyTitle": "لا توجد حملات بعد",
+    "emptyBody": "أنشئ حملة ليتابع حسابك أو يعجب بفيديوهاتك مستخدمون حقيقيون.",
+    "budget": "الميزانية",
+    "progress": "أُنجز {done} من {total}",
+    "newTitle": "حملة جديدة",
+    "titleLabel": "اسم الحملة",
+    "kindLabel": "نوع المهمة",
+    "accountLabel": "الحساب المطلوب متابعته أو رابط الفيديو",
+    "accountHint": "اسم المستخدم أو رابط الحساب على تيك توك.",
+    "urlHint": "رابط فيديو تيك توك الكامل.",
+    "slotsLabel": "العدد المطلوب",
+    "rewardLabel": "مكافأة المهمة الواحدة بالجنيه",
+    "rewardHint": "الحد الأدنى {min}.",
+    "addTarget": "أضف مهمة أخرى",
+    "removeTarget": "احذف هذه المهمة",
+    "targetHeading": "المهمة {number}",
+    "summaryTitle": "الملخص",
+    "rewardsTotal": "المكافآت",
+    "feesTotal": "رسوم المنصة",
+    "total": "الإجمالي",
+    "walletBalance": "رصيدك المتاح",
+    "shortfall": "ينقصك",
+    "save": "احفظ المسودة",
+    "invalidReward": "أدخل مبلغًا صحيحًا لا يقل عن الحد الأدنى.",
+    "targetsTitle": "المهام",
+    "open": "متاحة",
+    "reserved": "محجوزة",
+    "held": "قيد المراجعة",
+    "released": "مدفوعة",
+    "reversed": "مسترجعة",
+    "reward": "المكافأة",
+    "fee": "الرسوم",
+    "fund": "موّل الحملة",
+    "funding": "نموّل الحملة…",
+    "pause": "أوقف مؤقتًا",
+    "resume": "استأنف",
+    "cancel": "ألغِ الحملة",
+    "discard": "احذف المسودة",
+    "working": "لحظة…",
+    "cancelConfirm": "سيعود إلى محفظتك ما لم يُحجز بعد، والباقي بعد انتهاء المهام الجارية. هل تريد الإلغاء؟",
+    "confirmCancel": "نعم، ألغِ الحملة",
+    "keep": "تراجع",
+    "refunded": "أعيد إلى محفظتك {amount}.",
+    "shortfallNotice": "رصيدك لا يكفي لتمويل الحملة. ينقصك {amount}.",
+    "holdsTitle": "المهام المنجزة",
+    "holdsEmpty": "لم تُنجز أي مهمة بعد.",
+    "endsOn": "تنتهي المراجعة في {date}"
+  },
+  "wallet": {
+    "title": "المحفظة",
+    "available": "المتاح",
+    "pending": "قيد المراجعة",
+    "committed": "في حملاتك",
+    "frozen": "السحب موقوف مؤقتًا على حسابك. تواصل مع الدعم.",
+    "statementTitle": "الحركات",
+    "statementEmpty": "لا توجد حركات بعد.",
+    "topUpTitle": "إضافة رصيد",
+    "topUpBody": "لإضافة رصيد تواصل معنا، وسنضيفه إلى محفظتك بعد استلام التحويل.",
+    "payoutTitle": "سحب الرصيد",
+    "payoutBody": "السحب غير متاح بعد."
   },
   "states": {
     "loading": "جارٍ التحميل",

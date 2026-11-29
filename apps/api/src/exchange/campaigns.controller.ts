@@ -8,6 +8,7 @@ import {
   fundCampaignResponse,
   holdListQuery,
   holdPage,
+  pricingResponse,
   type CampaignListQuery,
   type CampaignPage,
   type CampaignRequest,
@@ -16,6 +17,7 @@ import {
   type FundCampaignResponse,
   type HoldListQuery,
   type HoldPage,
+  type PricingResponse,
 } from '@engagement-exchange/contracts';
 import type { Campaign, Exchange, TargetRequest } from '@engagement-exchange/exchange';
 import {
@@ -90,6 +92,21 @@ export class CampaignsController {
     });
     if (!created.ok) throw campaignFailure(created.error);
     return { campaign: await this.present(created.value) };
+  }
+
+  @Get('pricing')
+  @SerializeOptions({ schema: pricingResponse })
+  pricing(): PricingResponse {
+    const { feeRateBps, feeMinMinor, rewardMinMinor } = this.exchange.pricing;
+    return {
+      feeRateBps: Number(feeRateBps),
+      feeMin: money(feeMinMinor),
+      rewardMin: {
+        follow: money(rewardMinMinor.follow),
+        like: money(rewardMinMinor.like),
+        comment: money(rewardMinMinor.comment),
+      },
+    };
   }
 
   @Get()

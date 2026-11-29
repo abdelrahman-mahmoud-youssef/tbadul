@@ -1,4 +1,5 @@
 import { meResponse, type MeResponse } from '@engagement-exchange/contracts';
+import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { ApiRequestError } from './api-error';
 import { serverRequest } from './server-api';
@@ -11,3 +12,9 @@ export const currentSession = cache(async (): Promise<MeResponse | null> => {
     throw error;
   }
 });
+
+export const exchangeSession = async (): Promise<MeResponse> => {
+  const session = await currentSession();
+  if (session?.exchange !== true) notFound();
+  return session;
+};

@@ -1,5 +1,5 @@
 import type { UserRole } from '@engagement-exchange/contracts';
-import { ShieldCheck, UserRound } from 'lucide-react';
+import { History, ListChecks, Megaphone, ShieldCheck, UserRound, Wallet } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { Wordmark } from '@/components/brand/wordmark';
@@ -10,36 +10,61 @@ import { SignOutButton } from './sign-out-button';
 
 interface AppShellProps {
   readonly role: UserRole;
+  readonly exchange: boolean;
   readonly children: ReactNode;
 }
 
-export async function AppShell({ role, children }: AppShellProps) {
+type Segment = 'tasks' | 'campaigns' | 'wallet' | 'history' | 'accounts' | 'admin';
+
+interface ShellLink {
+  readonly segment: Segment;
+  readonly path: `/${Segment}`;
+  readonly icon: ReactNode;
+}
+
+const exchangeLinks: readonly ShellLink[] = [
+  { segment: 'tasks', path: '/tasks', icon: <ListChecks aria-hidden="true" /> },
+  { segment: 'campaigns', path: '/campaigns', icon: <Megaphone aria-hidden="true" /> },
+  { segment: 'wallet', path: '/wallet', icon: <Wallet aria-hidden="true" /> },
+  { segment: 'history', path: '/history', icon: <History aria-hidden="true" /> },
+];
+
+const accountsLink: ShellLink = {
+  segment: 'accounts',
+  path: '/accounts',
+  icon: <UserRound aria-hidden="true" />,
+};
+
+const adminLink: ShellLink = {
+  segment: 'admin',
+  path: '/admin',
+  icon: <ShieldCheck aria-hidden="true" />,
+};
+
+export async function AppShell({ role, exchange, children }: AppShellProps) {
   const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
+  const links = [
+    ...(exchange ? exchangeLinks : []),
+    accountsLink,
+    ...(role === 'admin' ? [adminLink] : []),
+  ];
   return (
     <div className="min-h-dvh lg:flex">
       <nav
         aria-label={t('nav.label')}
         className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)] lg:sticky lg:top-0 lg:h-dvh lg:w-28 lg:shrink-0 lg:border-t-0 lg:border-e lg:pt-24 lg:pb-0"
       >
-        <ul className="flex justify-center gap-2 px-4 py-1.5 lg:flex-col lg:items-center lg:px-2">
-          <li>
-            <NavLink
-              href={localizedPath('/accounts', locale)}
-              segment="accounts"
-              icon={<UserRound aria-hidden="true" />}
-              label={t('nav.accounts')}
-            />
-          </li>
-          {role === 'admin' ? (
-            <li>
+        <ul className="flex justify-center gap-1 px-2 py-1.5 sm:gap-2 sm:px-4 lg:flex-col lg:items-center lg:px-2">
+          {links.map((link) => (
+            <li key={link.segment} className="flex min-w-0 flex-1 sm:flex-none">
               <NavLink
-                href={localizedPath('/admin', locale)}
-                segment="admin"
-                icon={<ShieldCheck aria-hidden="true" />}
-                label={t('nav.admin')}
+                href={localizedPath(link.path, locale)}
+                segment={link.segment}
+                icon={link.icon}
+                label={t(`nav.${link.segment}`)}
               />
             </li>
-          ) : null}
+          ))}
         </ul>
       </nav>
       <div className="min-w-0 flex-1">

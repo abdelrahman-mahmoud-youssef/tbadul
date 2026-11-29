@@ -87,6 +87,7 @@ export const createExchange = (config: ExchangeConfig, deps: ExchangeDeps) => {
   const insights = drizzleCampaignInsights(db);
 
   return {
+    pricing: config.pricing,
     campaigns: {
       ...lifecycleWith(campaignDeps),
       ...read,
