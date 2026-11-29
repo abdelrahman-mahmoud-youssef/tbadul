@@ -35,10 +35,12 @@ export interface ReservationView extends Reservation {
   readonly hold: HoldView | null;
 }
 
+export type PerformerRef = { readonly claimId: string } | { readonly linkedAccountId: string };
+
 export interface TaskReader {
   feed(filter: FeedFilter): Promise<readonly TaskTarget[]>;
   target(id: string): Promise<TaskTarget | undefined>;
-  performer(userId: string, linkedAccountId: string): Promise<Performer | undefined>;
+  performer(userId: string, ref: PerformerRef): Promise<Performer | undefined>;
   platformAccountsOf(userId: string): Promise<readonly string[]>;
   completedSince(platformAccountId: string, since: number): Promise<number>;
   reversalsSince(userId: string, since: number): Promise<ReversalRecord>;

@@ -209,7 +209,7 @@ export const drizzleTaskReader = (db: Executor): TaskReader => {
       return row === undefined ? undefined : targetOf(row);
     },
 
-    performer: async (userId, linkedAccountId) => {
+    performer: async (userId, ref) => {
       const [row] = await db
         .select({
           linkedAccountId: linkedAccounts.id,
@@ -227,7 +227,9 @@ export const drizzleTaskReader = (db: Executor): TaskReader => {
         .innerJoin(platformAccounts, eq(platformAccounts.id, linkedAccounts.platformAccountId))
         .where(
           and(
-            eq(linkedAccounts.id, linkedAccountId),
+            'claimId' in ref
+              ? eq(linkedAccounts.claimId, ref.claimId)
+              : eq(linkedAccounts.id, ref.linkedAccountId),
             eq(linkedAccounts.userId, userId),
             eq(linkedAccounts.status, 'active'),
           ),

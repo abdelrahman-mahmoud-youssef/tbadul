@@ -33,7 +33,7 @@ export type TaskPage = z.infer<typeof taskPage>;
 
 export const targetIdParam = z.uuid();
 
-export const reserveTaskRequest = z.object({ linkedAccountId: z.uuid() });
+export const reserveTaskRequest = z.object({ claimId: z.uuid() });
 export type ReserveTaskRequest = z.infer<typeof reserveTaskRequest>;
 
 export const reservationHold = z.object({

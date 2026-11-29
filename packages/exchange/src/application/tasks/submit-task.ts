@@ -41,7 +41,9 @@ export const submitTaskWith =
     const view = owned.value;
     const refusal = refusalOf(view, deps.clock.now());
     if (refusal !== undefined) return err(refusal);
-    const performer = await deps.reader.performer(userId, view.linkedAccountId);
+    const performer = await deps.reader.performer(userId, {
+      linkedAccountId: view.linkedAccountId,
+    });
     const check = performer === undefined ? undefined : taskCheckOf(view.target, performer);
     if (check === undefined) return err({ kind: 'reservation_not_submittable', state: view.state });
 

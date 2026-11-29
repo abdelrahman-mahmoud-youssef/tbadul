@@ -223,7 +223,7 @@ describe.skipIf(databaseUrl === null)('tasks on PostgreSQL', () => {
 
     const results = await Promise.all(
       performers.map((p) =>
-        reserveTaskWith(deps)({ userId: p.userId, targetId, linkedAccountId: p.linkedAccountId }),
+        reserveTaskWith(deps)({ userId: p.userId, targetId, claimId: p.claimId }),
       ),
     );
 
@@ -237,7 +237,7 @@ describe.skipIf(databaseUrl === null)('tasks on PostgreSQL', () => {
   it('refuses a second live reservation of one target by one person', async () => {
     const { targetId } = await fundedTarget(5);
     const p = await performer();
-    const input = { userId: p.userId, targetId, linkedAccountId: p.linkedAccountId };
+    const input = { userId: p.userId, targetId, claimId: p.claimId };
 
     await expect(reserveTaskWith(deps)(input)).resolves.toMatchObject({ ok: true });
     await expect(reserveTaskWith(deps)(input)).resolves.toEqual({
@@ -251,7 +251,7 @@ describe.skipIf(databaseUrl === null)('tasks on PostgreSQL', () => {
     const { targetId } = await fundedTarget(5, 500n, p.userId);
 
     await expect(
-      reserveTaskWith(deps)({ userId: p.userId, targetId, linkedAccountId: p.linkedAccountId }),
+      reserveTaskWith(deps)({ userId: p.userId, targetId, claimId: p.claimId }),
     ).resolves.toEqual({ ok: false, error: { kind: 'not_eligible', reason: 'own_target' } });
   });
 
@@ -264,7 +264,7 @@ describe.skipIf(databaseUrl === null)('tasks on PostgreSQL', () => {
     answers.set(hidden.handle, 'private');
     answers.set(unreachable.handle, 'source_error');
     const reserve = (p: Awaited<ReturnType<typeof performer>>) =>
-      reserveTaskWith(deps)({ userId: p.userId, targetId, linkedAccountId: p.linkedAccountId });
+      reserveTaskWith(deps)({ userId: p.userId, targetId, claimId: p.claimId });
 
     await expect(reserve(following)).resolves.toEqual({
       ok: false,
@@ -290,7 +290,7 @@ describe.skipIf(databaseUrl === null)('tasks on PostgreSQL', () => {
     const reserved = await reserveTaskWith(deps)({
       userId: p.userId,
       targetId,
-      linkedAccountId: p.linkedAccountId,
+      claimId: p.claimId,
     });
     if (!reserved.ok) throw new Error(JSON.stringify(reserved.error));
     const id = reserved.value.id;
@@ -338,7 +338,7 @@ describe.skipIf(databaseUrl === null)('tasks on PostgreSQL', () => {
     const reserved = await reserveTaskWith(deps)({
       userId: p.userId,
       targetId,
-      linkedAccountId: p.linkedAccountId,
+      claimId: p.claimId,
     });
     if (!reserved.ok) throw new Error(JSON.stringify(reserved.error));
     answers.set(p.handle, 'source_error');
@@ -360,7 +360,7 @@ describe.skipIf(databaseUrl === null)('tasks on PostgreSQL', () => {
     const reserved = await reserveTaskWith(deps)({
       userId: p.userId,
       targetId,
-      linkedAccountId: p.linkedAccountId,
+      claimId: p.claimId,
     });
     if (!reserved.ok) throw new Error(JSON.stringify(reserved.error));
     await expect(drizzleOpenTaskWork(db).exists(p.claimId)).resolves.toBe(true);
@@ -389,7 +389,7 @@ describe.skipIf(databaseUrl === null)('tasks on PostgreSQL', () => {
     const reserved = await reserveTaskWith(deps)({
       userId: p.userId,
       targetId,
-      linkedAccountId: p.linkedAccountId,
+      claimId: p.claimId,
     });
     if (!reserved.ok) throw new Error(JSON.stringify(reserved.error));
 
@@ -412,7 +412,7 @@ describe.skipIf(databaseUrl === null)('tasks on PostgreSQL', () => {
     const [, ...reserved] = await Promise.all([
       lifecycleWith(campaignDeps).cancel(campaignId, advertiserId),
       ...performers.map((p) =>
-        reserveTaskWith(deps)({ userId: p.userId, targetId, linkedAccountId: p.linkedAccountId }),
+        reserveTaskWith(deps)({ userId: p.userId, targetId, claimId: p.claimId }),
       ),
     ]);
 
@@ -437,7 +437,7 @@ describe.skipIf(databaseUrl === null)('tasks on PostgreSQL', () => {
       const reserved = await reserveTaskWith(deps)({
         userId: p.userId,
         targetId: index === 0 ? targetId : other.targetId,
-        linkedAccountId: p.linkedAccountId,
+        claimId: p.claimId,
       });
       if (!reserved.ok) throw new Error(JSON.stringify(reserved.error));
       ids.push(reserved.value.id);

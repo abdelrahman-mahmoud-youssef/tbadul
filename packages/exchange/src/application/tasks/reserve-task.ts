@@ -13,7 +13,7 @@ import { taskCheckOf, type TaskCheck } from './task-check.ts';
 export interface ReserveInput {
   readonly userId: string;
   readonly targetId: string;
-  readonly linkedAccountId: string;
+  readonly claimId: string;
 }
 
 export const askVerifier = (
@@ -31,7 +31,7 @@ export const reserveTaskWith =
     const now = deps.clock.now();
     const [target, performer] = await Promise.all([
       deps.reader.target(input.targetId),
-      deps.reader.performer(input.userId, input.linkedAccountId),
+      deps.reader.performer(input.userId, { claimId: input.claimId }),
     ]);
     if (target === undefined) return err({ kind: 'task_unavailable' });
     if (performer === undefined) return err({ kind: 'not_eligible', reason: 'other_platform' });
