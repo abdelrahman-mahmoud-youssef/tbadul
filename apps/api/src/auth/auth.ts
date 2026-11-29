@@ -25,6 +25,7 @@ export const createAuth = (db: Database, settings: AuthSettings) =>
       customRules: {
         '/sign-in/email': { window: 60, max: settings.credentialAttemptsPerMinute },
         '/sign-up/email': { window: 60, max: settings.credentialAttemptsPerMinute },
+        '/two-factor/*': { window: 60, max: settings.credentialAttemptsPerMinute },
       },
     },
   });
