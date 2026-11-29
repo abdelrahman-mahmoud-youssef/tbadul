@@ -87,7 +87,12 @@ const readingOf = (verdict: SourceVerdict<'follows' | 'liked'>): Reading => {
   }
 };
 
-type FollowGate = { readonly count: number } | { readonly reading: Reading };
+type FollowGate = { readonly count: number | undefined } | { readonly reading: Reading };
+
+const withoutDepth = (reading: Reading): Reading =>
+  reading.verdict.kind === 'not_following'
+    ? { ...reading, verdict: { ...reading.verdict, listExhausted: false } }
+    : reading;
 
 const followGate = async (deps: RecheckDeps, performer: Performer): Promise<FollowGate> => {
   const subject = parseHandle(performer.platform, performer.handle ?? '');
@@ -112,9 +117,7 @@ const followGate = async (deps: RecheckDeps, performer: Performer): Promise<Foll
   };
   switch (profile.outcome) {
     case 'verified':
-      return profile.evidence.followingCount === undefined
-        ? { reading: unanswered }
-        : { count: profile.evidence.followingCount };
+      return { count: profile.evidence.followingCount };
     case 'private':
       return { reading: { verdict: { kind: 'private' }, evidence } };
     case 'not_found':
@@ -168,7 +171,7 @@ const readAll = async (deps: RecheckDeps, holds: readonly Hold[]): Promise<reado
           {
             performer: subject.performer,
             ...(subject.performerId !== undefined && { performerId: subject.performerId }),
-            ...(counted !== undefined && { performerFollowingCount: counted.count }),
+            ...(counted?.count !== undefined && { performerFollowingCount: counted.count }),
             follows: follows.map(({ target, targetId }) => ({ target, targetId })),
             liked: liked.map(({ content }) => content),
           },
@@ -187,7 +190,8 @@ const readAll = async (deps: RecheckDeps, holds: readonly Hold[]): Promise<reado
         currency,
       };
     }
-    return { reading: answer(verdicts.follows[nextFollow++]), currency };
+    const reading = answer(verdicts.follows[nextFollow++]);
+    return { reading: counted.count === undefined ? withoutDepth(reading) : reading, currency };
   });
 };
 

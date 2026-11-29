@@ -59,6 +59,7 @@ describe.skipIf(databaseUrl === null)(
     const clock = manualClock(Date.UTC(2026, 2, 1));
     let randomValue = 0.5;
     const answers = new Map<string, Answer>();
+    const countless = new Set<string>();
     const recheckCalls: { recheck: PerformerRecheck; options: VerifyOptions | undefined }[] = [];
 
     const answerFor = (performer: string): Answer => answers.get(performer) ?? verified;
@@ -104,7 +105,7 @@ describe.skipIf(databaseUrl === null)(
                   accountId: check.subjectId ?? accountId('tiktok', `ext_${check.subject.value}`),
                   bio: '',
                   isPrivate: false,
-                  followingCount: 40,
+                  ...(!countless.has(check.subject.value) && { followingCount: 40 }),
                 },
               }
             : listVerdict(check),
@@ -172,6 +173,7 @@ describe.skipIf(databaseUrl === null)(
 
     beforeEach(() => {
       answers.clear();
+      countless.clear();
       recheckCalls.length = 0;
       randomValue = 0.5;
     });
@@ -536,6 +538,27 @@ describe.skipIf(databaseUrl === null)(
       );
       await expect(balance({ kind: 'user_wallet', userId: keeping.userId })).resolves.toBe(500n);
       await expect(balance({ kind: 'user_wallet', userId: reversing.userId })).resolves.toBe(0n);
+    });
+
+    it('reads follows without a following count but never reverses on them', async () => {
+      const { targetId } = await fundedCampaign(2);
+      const staying = await performer();
+      const leaving = await performer();
+      const kept = await held(staying, targetId);
+      const left = await held(leaving, targetId);
+      countless.add(staying.handle);
+      countless.add(leaving.handle);
+      answers.set(staying.handle, verified);
+      answers.set(leaving.handle, unfollowed);
+
+      clock.advance(7 * day);
+      await tick();
+
+      expect((await holdOf(kept))?.state).toBe('released');
+      expect((await holdOf(left))?.state).toBe('holding');
+      expect((await checksOf(left)).at(-1)?.outcome).toBe('inconclusive');
+      const asked = recheckCalls.find((call) => call.recheck.performer.value === leaving.handle);
+      expect(asked?.recheck.performerFollowingCount).toBeUndefined();
     });
 
     it('reports each invariant that a corrupted ledger or schedule breaks', async () => {
