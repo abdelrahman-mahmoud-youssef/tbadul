@@ -107,6 +107,16 @@ const queries: Record<InvariantId, SQL> = {
     left join adjusted ad on ad.provider = pr.provider
     where coalesce(h.total, 0)
       <> coalesce(en.total, 0) + coalesce(ad.total, 0) - coalesce(po.total, 0)`,
+  'I-8': sql`
+    with in_flight as (${balances('payout_in_flight')}),
+    requested as (
+      select user_id, sum(amount_minor) as total from payouts
+      where state = 'requested' group by user_id
+    )
+    select coalesce(f.owner_user_id, r.user_id)::text as subject
+    from in_flight f
+    full join requested r on r.user_id = f.owner_user_id
+    where coalesce(f.balance, 0) <> coalesce(r.total, 0)`,
 };
 
 const sampleSize = 20;

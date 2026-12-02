@@ -114,3 +114,16 @@ export {
   type TrustPolicy,
 } from './application/trust/trust.ts';
 export type { Freeze, Strike, StrikeReason } from './ports/trust/trust-store.ts';
+export {
+  payoutsWith,
+  type PayoutError,
+  type PayoutPolicy,
+  type WithdrawalRequest,
+} from './application/payouts/payouts.ts';
+export {
+  payoutChannels,
+  type Decision as PayoutDecision,
+  type Payout,
+  type PayoutChannel,
+  type PayoutState,
+} from './ports/payouts/payout-store.ts';

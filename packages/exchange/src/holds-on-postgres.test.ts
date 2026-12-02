@@ -44,9 +44,11 @@ import {
   drizzleHoldRepository,
 } from './adapters/holds/drizzle-hold-repository.ts';
 import { drizzleTaskReader, drizzleTaskStore } from './adapters/tasks/drizzle-task-repository.ts';
+import { drizzlePayoutStore } from './adapters/payouts/drizzle-payout-store.ts';
 import { drizzleTrustStore } from './adapters/trust/drizzle-trust-store.ts';
 import { lifecycleWith } from './application/campaigns/lifecycle.ts';
 import { recheckWith } from './application/holds/recheck.ts';
+import { payoutsWith } from './application/payouts/payouts.ts';
 import { submitTaskWith } from './application/tasks/submit-task.ts';
 import { trustWith } from './application/trust/trust.ts';
 import { createExchange, type Exchange, type ExchangeConfig } from './create-exchange.ts';
@@ -188,6 +190,7 @@ describe.skipIf(databaseUrl === null)(
         spreadMs: 4 * hour,
         tickLimit: 100,
       },
+      payouts: { minimumMinor: 10_000n, destinationDelayMs: day },
     };
 
     afterAll(async () => {
@@ -870,6 +873,194 @@ describe.skipIf(databaseUrl === null)(
       }
       await expect(exchange.reconcile()).resolves.toMatchObject({ ok: true });
     });
+    const withdrawer = async (amountMinor = 50_000n) => {
+      const userId = await newUser();
+      await exchange.trust.credit({
+        reference: randomUUID(),
+        userId,
+        amountMinor,
+        memo: 'seed',
+        actorUserId: userId,
+      });
+      const destination = `010${randomUUID().replaceAll('-', '').slice(0, 8)}`;
+      const request = (amount: bigint) =>
+        exchange.payouts.request({
+          userId,
+          amountMinor: amount,
+          channel: 'vodafone_cash',
+          destination,
+        });
+      await expect(request(20_000n)).resolves.toMatchObject({
+        ok: false,
+        error: { kind: 'destination_not_ready' },
+      });
+      clock.advance(day);
+      return { userId, request, destination };
+    };
+
+    const requested = async (pending: ReturnType<Exchange['payouts']['request']>) => {
+      const outcome = await pending;
+      if (!outcome.ok) throw new Error(JSON.stringify(outcome.error, (_, v: unknown) => String(v)));
+      return outcome.value;
+    };
+
+    it('moves a withdrawal into flight, then settles it against the manual clearing account', async () => {
+      const { userId, request } = await withdrawer();
+      const clearing = await balance({
+        kind: 'provider_clearing',
+        provider: 'manual',
+      });
+
+      const payout = await requested(request(20_000n));
+
+      expect(payout).toMatchObject({ state: 'requested', firstWithdrawal: true });
+      await expect(balance({ kind: 'user_wallet', userId })).resolves.toBe(30_000n);
+      await expect(balance({ kind: 'payout_in_flight', userId })).resolves.toBe(20_000n);
+      const settled = await exchange.payouts.decide(
+        payout.id,
+        { state: 'settled', reference: 'VF-123' },
+        userId,
+      );
+      expect(settled).toMatchObject({
+        ok: true,
+        value: { state: 'settled', reference: 'VF-123' },
+      });
+      await expect(balance({ kind: 'payout_in_flight', userId })).resolves.toBe(0n);
+      await expect(balance({ kind: 'provider_clearing', provider: 'manual' })).resolves.toBe(
+        clearing + 20_000n,
+      );
+      const next = await requested(request(10_000n));
+      expect(next.firstWithdrawal).toBe(false);
+      await expect(entriesKeyed(`payout_settle:${payout.id}`)).resolves.toBe(1);
+    });
+
+    it('returns a failed withdrawal to the wallet and refuses a second decision', async () => {
+      const { userId, request } = await withdrawer();
+      const payout = await requested(request(20_000n));
+
+      await expect(
+        exchange.payouts.decide(payout.id, { state: 'failed', reason: 'wrong number' }, userId),
+      ).resolves.toMatchObject({ ok: true, value: { state: 'failed' } });
+      await expect(
+        exchange.payouts.decide(payout.id, { state: 'settled', reference: 'late' }, userId),
+      ).resolves.toMatchObject({
+        ok: false,
+        error: { kind: 'payout_not_open', state: 'failed' },
+      });
+
+      await expect(balance({ kind: 'user_wallet', userId })).resolves.toBe(50_000n);
+      await expect(balance({ kind: 'payout_in_flight', userId })).resolves.toBe(0n);
+    });
+
+    it('refuses a withdrawal under a freeze, below the minimum, beyond the wallet or beside an open one', async () => {
+      const { userId, request } = await withdrawer();
+
+      await expect(request(9_999n)).resolves.toMatchObject({
+        ok: false,
+        error: { kind: 'payout_below_minimum', minimumMinor: 10_000n },
+      });
+      await expect(request(60_000n)).resolves.toMatchObject({
+        ok: false,
+        error: { kind: 'insufficient_funds', availableMinor: 50_000n },
+      });
+      await requested(request(10_000n));
+      await expect(request(10_000n)).resolves.toMatchObject({
+        ok: false,
+        error: { kind: 'payout_open' },
+      });
+      const frozen = await withdrawer();
+      await exchange.trust.freeze(frozen.userId, 'review');
+      await expect(frozen.request(10_000n)).resolves.toMatchObject({
+        ok: false,
+        error: { kind: 'withdrawals_frozen' },
+      });
+      await expect(balance({ kind: 'user_wallet', userId })).resolves.toBe(40_000n);
+      await expect(balance({ kind: 'user_wallet', userId: frozen.userId })).resolves.toBe(50_000n);
+    });
+
+    it('opens one payout when the same wallet asks twice at once', async () => {
+      const { userId, request } = await withdrawer(30_000n);
+
+      const outcomes = await Promise.all([request(20_000n), request(20_000n), request(20_000n)]);
+
+      expect(outcomes.filter((outcome) => outcome.ok)).toHaveLength(1);
+      await expect(balance({ kind: 'user_wallet', userId })).resolves.toBe(10_000n);
+      await expect(balance({ kind: 'payout_in_flight', userId })).resolves.toBe(20_000n);
+    });
+
+    it('decides a payout once when a settle races a failure', async () => {
+      const { userId, request } = await withdrawer();
+      const payout = await requested(request(20_000n));
+
+      const outcomes = await Promise.all([
+        exchange.payouts.decide(payout.id, { state: 'settled', reference: 'A' }, userId),
+        exchange.payouts.decide(payout.id, { state: 'failed', reason: 'B' }, userId),
+      ]);
+
+      expect(outcomes.filter((outcome) => outcome.ok)).toHaveLength(1);
+      const settled = await entriesKeyed(`payout_settle:${payout.id}`);
+      const failed = await entriesKeyed(`payout_fail:${payout.id}`);
+      expect(settled + failed).toBe(1);
+      await expect(balance({ kind: 'user_wallet', userId })).resolves.toBe(
+        settled === 1 ? 30_000n : 50_000n,
+      );
+    });
+
+    it.each([
+      ['payouts', 'insert'],
+      ['ledger', 'postEntry'],
+    ] as const)('persists nothing when a withdrawal crashes after %s.%s', async (...crash) => {
+      const { userId, request, destination } = await withdrawer();
+      const crashed = payoutsWith({
+        unitOfWork: crashing(crash, (tx) => ({
+          trust: drizzleTrustStore(tx),
+          payouts: drizzlePayoutStore(tx),
+        })),
+        clock,
+        policy: config.payouts,
+      });
+
+      await expect(
+        crashed.request({
+          userId,
+          amountMinor: 20_000n,
+          channel: 'vodafone_cash',
+          destination,
+        }),
+      ).rejects.toThrow('crash after');
+      await expect(balance({ kind: 'user_wallet', userId })).resolves.toBe(50_000n);
+      await expect(exchange.payouts.list({ userId, limit: 5 })).resolves.toEqual([]);
+      await requested(request(20_000n));
+    });
+
+    it.each([
+      ['payouts', 'decide'],
+      ['ledger', 'postEntry'],
+    ] as const)('persists nothing when a settlement crashes after %s.%s', async (...crash) => {
+      const { userId, request } = await withdrawer();
+      const payout = await requested(request(20_000n));
+      const crashed = payoutsWith({
+        unitOfWork: crashing(crash, (tx) => ({
+          trust: drizzleTrustStore(tx),
+          payouts: drizzlePayoutStore(tx),
+        })),
+        clock,
+        policy: config.payouts,
+      });
+
+      await expect(
+        crashed.decide(payout.id, { state: 'settled', reference: 'X' }, userId),
+      ).rejects.toThrow('crash after');
+      await expect(exchange.payouts.find(payout.id)).resolves.toMatchObject({
+        state: 'requested',
+      });
+      await expect(balance({ kind: 'payout_in_flight', userId })).resolves.toBe(20_000n);
+      await expect(
+        exchange.payouts.decide(payout.id, { state: 'settled', reference: 'X' }, userId),
+      ).resolves.toMatchObject({ ok: true });
+      await expect(entriesKeyed(`payout_settle:${payout.id}`)).resolves.toBe(1);
+    });
+
     it('reports each invariant that a corrupted ledger or schedule breaks', async () => {
       const { targetId } = await fundedCampaign(3);
       const p = await performer();

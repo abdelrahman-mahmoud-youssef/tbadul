@@ -43,6 +43,16 @@ export const corruptions: Record<
     tx.execute(sql`
       insert into payment_intents (user_id, amount_minor, provider, special_reference, state)
       values (${userId}, 100, 'paymob', gen_random_uuid(), 'paid')`),
+  'I-8': (tx, { userId }) =>
+    tx.execute(sql`
+      with destination as (
+        insert into payout_destinations (user_id, channel, destination, created_at)
+        values (${userId}, 'vodafone_cash', gen_random_uuid()::text, now()) returning id
+      )
+      insert into payouts (user_id, amount_minor, currency, state, provider, client_reference,
+        channel, destination_id, first_withdrawal)
+      select ${userId}, 100, 'EGP', 'requested', 'manual', gen_random_uuid(), 'vodafone_cash',
+        id, true from destination`),
 };
 
 export const withoutRules = async (tx: Transaction): Promise<void> => {

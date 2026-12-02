@@ -11,6 +11,7 @@ import {
 } from './adapters/campaigns/drizzle-campaign-insights.ts';
 import { drizzleUnitOfWork } from './adapters/drizzle-unit-of-work.ts';
 import { drizzleOpsReader } from './adapters/ops/drizzle-ops-reader.ts';
+import { drizzlePayoutStore } from './adapters/payouts/drizzle-payout-store.ts';
 import { drizzleInvariants } from './adapters/reconciliation/drizzle-invariants.ts';
 import {
   drizzleHoldReader,
@@ -32,6 +33,7 @@ import { readCampaignsWith } from './application/campaigns/read-campaigns.ts';
 import { resolveTargetsWith, type TargetRequest } from './application/campaigns/resolve-targets.ts';
 import { recheckWith, type RecheckPolicy } from './application/holds/recheck.ts';
 import { tickWith } from './application/holds/tick.ts';
+import { payoutsWith, type PayoutPolicy } from './application/payouts/payouts.ts';
 import { reconcileWith } from './application/reconciliation/reconcile.ts';
 import type { TaskDeps, TaskPolicy } from './application/tasks/deps.ts';
 import {
@@ -51,6 +53,7 @@ export interface ExchangeConfig {
   readonly tasks: TaskPolicy;
   readonly trust: TrustPolicy;
   readonly recheck: RecheckPolicy & { readonly spreadMs: number; readonly tickLimit: number };
+  readonly payouts: PayoutPolicy;
 }
 
 export interface ExchangeDeps {
@@ -161,6 +164,14 @@ export const createExchange = (config: ExchangeConfig, deps: ExchangeDeps) => {
       }),
     },
     trust,
+    payouts: payoutsWith({
+      unitOfWork: drizzleUnitOfWork(db, (tx: Transaction) => ({
+        trust: drizzleTrustStore(tx),
+        payouts: drizzlePayoutStore(tx),
+      })),
+      clock,
+      policy: config.payouts,
+    }),
     ops: drizzleOpsReader(db),
     reconcile: reconcileWith({ invariants: drizzleInvariants(db), clock }),
     users: drizzleUserDirectory(db),

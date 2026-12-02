@@ -40,7 +40,10 @@ export const trustWith = (deps: TrustDeps) => ({
     }),
 
   freeze: (userId: string, reason: string) =>
-    deps.unitOfWork.run(({ trust }) => trust.freeze(userId, reason, deps.clock.now())),
+    deps.unitOfWork.run(async ({ trust }) => {
+      await trust.lockUser(userId);
+      return trust.freeze(userId, reason, deps.clock.now());
+    }),
 
   lift: (userId: string, liftedBy: string) =>
     deps.unitOfWork.run(({ trust }) => trust.lift(userId, liftedBy, deps.clock.now())),
