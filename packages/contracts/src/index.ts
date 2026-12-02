@@ -6,6 +6,7 @@ export * from './errors.ts';
 export * from './exchange-admin.ts';
 export * from './health.ts';
 export * from './money.ts';
+export * from './notifications.ts';
 export * from './tasks.ts';
 export * from './vocabulary.ts';
 export * from './wallet.ts';

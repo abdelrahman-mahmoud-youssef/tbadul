@@ -57,6 +57,7 @@ export const exchangeConfig = (env: Env): ExchangeConfig => ({
     spreadMs: env.RECHECK_SPREAD_MINUTES * 60_000,
     tickLimit: 100,
   },
+  notifications: env.NOTIFICATIONS_ENABLED,
   payouts: {
     minimumMinor: env.WITHDRAWAL_MIN_MINOR,
     destinationDelayMs: env.WITHDRAWAL_DESTINATION_DELAY_HOURS * hourMs,
