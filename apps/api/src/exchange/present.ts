@@ -1,7 +1,10 @@
 import type {
+  AdminPayout,
+  AdminPayoutRow,
   Campaign as CampaignBody,
   HoldSummary,
   MoneyJson,
+  Payout as PayoutBody,
   Reservation as ReservationBody,
   StatementLine as StatementBody,
   Wallet,
@@ -11,6 +14,7 @@ import {
   type Campaign,
   type Exchange,
   type Hold,
+  type Payout,
   type ReservationView,
   type StatementLine,
   type TargetProgress,
@@ -22,6 +26,39 @@ import { iso } from '../http/errors.ts';
 export const money = (minor: bigint): MoneyJson => ({
   amountMinor: minor.toString(),
   currency: 'EGP',
+});
+
+export const maskDestination = (destination: string): string =>
+  `•••• ${destination.replaceAll(/\s/g, '').slice(-3)}`;
+
+const payoutCore = (payout: Payout) => ({
+  id: payout.id,
+  amount: money(payout.amountMinor),
+  state: payout.state,
+  channel: payout.channel,
+  createdAt: iso(payout.createdAt),
+  ...(payout.decidedAt !== null && { decidedAt: iso(payout.decidedAt) }),
+  ...(payout.failureReason !== null && { failureReason: payout.failureReason }),
+});
+
+export const presentPayout = (payout: Payout): PayoutBody => ({
+  ...payoutCore(payout),
+  destination: maskDestination(payout.destination),
+});
+
+export const presentAdminPayoutRow = (payout: Payout): AdminPayoutRow => ({
+  ...presentPayout(payout),
+  userId: payout.userId,
+  firstWithdrawal: payout.firstWithdrawal,
+});
+
+export const presentAdminPayout = (payout: Payout, email: string): AdminPayout => ({
+  ...payoutCore(payout),
+  destination: payout.destination,
+  userId: payout.userId,
+  userEmail: email,
+  firstWithdrawal: payout.firstWithdrawal,
+  ...(payout.reference !== null && { reference: payout.reference }),
 });
 
 const none: TargetProgress = { reserved: 0, held: 0, released: 0, reversed: 0 };

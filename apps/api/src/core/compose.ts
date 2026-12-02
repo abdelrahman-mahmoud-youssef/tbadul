@@ -54,8 +54,14 @@ export interface Api {
   readonly fallbacks: FallbackCounter;
   readonly sources: SourcePlan;
   readonly exchange: Exchange | undefined;
+  readonly features: Features;
   readonly budgets: SourceBudgets;
   readonly spend: SpendLedger;
+}
+
+export interface Features {
+  readonly withdrawals: boolean;
+  readonly notifications: boolean;
 }
 
 export interface ApiParts {
@@ -212,6 +218,10 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
     fallbacks,
     sources: { configured: [...sources.keys()], leftOut, orders },
     exchange,
+    features: {
+      withdrawals: exchange !== undefined && env.WITHDRAWALS_ENABLED,
+      notifications: exchange !== undefined && env.NOTIFICATIONS_ENABLED,
+    },
     budgets,
     spend,
   });

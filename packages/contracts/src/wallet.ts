@@ -36,10 +36,24 @@ export type TopUpResponse = z.infer<typeof topUpResponse>;
 export const payoutState = z.enum(['requested', 'settled', 'failed']);
 export type PayoutState = z.infer<typeof payoutState>;
 
+export const payoutChannel = z.enum([
+  'vodafone_cash',
+  'etisalat_cash',
+  'orange_cash',
+  'bank_wallet',
+  'bank_account',
+]);
+export type PayoutChannel = z.infer<typeof payoutChannel>;
+
 export const payoutRequest = z.object({
   amountMinor: minorAmount,
-  channel: z.string().trim().min(1).max(40),
-  destination: z.string().trim().min(1).max(200),
+  channel: payoutChannel,
+  destination: z
+    .string()
+    .trim()
+    .min(6)
+    .max(40)
+    .regex(/^[\p{L}\p{N} -]+$/u),
 });
 export type PayoutRequest = z.infer<typeof payoutRequest>;
 
@@ -47,7 +61,11 @@ export const payout = z.object({
   id: z.uuid(),
   amount: moneyJson,
   state: payoutState,
+  channel: payoutChannel,
+  destination: z.string(),
   createdAt: isoTime,
+  decidedAt: isoTime.optional(),
+  failureReason: z.string().optional(),
 });
 export type Payout = z.infer<typeof payout>;
 

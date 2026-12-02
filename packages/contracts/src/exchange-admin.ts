@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { campaign, campaignListQuery } from './campaigns.ts';
-import { pageOf } from './money.ts';
-import { signedMinorAmount, wallet } from './wallet.ts';
+import { cursorPage, pageOf } from './money.ts';
+import { payout, payoutState, signedMinorAmount, wallet } from './wallet.ts';
 import { costUnit, isoTime, sourceName, strikeReason } from './vocabulary.ts';
 
 const reason = z.string().trim().min(1).max(500);
@@ -63,6 +63,32 @@ export const opsResponse = z.object({
 export type OpsResponse = z.infer<typeof opsResponse>;
 
 export const adminUserParam = z.uuid();
+
+export const payoutIdParam = z.uuid();
+
+export const adminPayoutQuery = cursorPage.extend({ state: payoutState.optional() });
+export type AdminPayoutQuery = z.infer<typeof adminPayoutQuery>;
+
+export const adminPayoutRow = payout.extend({ userId: z.uuid(), firstWithdrawal: z.boolean() });
+export type AdminPayoutRow = z.infer<typeof adminPayoutRow>;
+
+export const adminPayoutPage = pageOf(adminPayoutRow);
+export type AdminPayoutPage = z.infer<typeof adminPayoutPage>;
+
+export const adminPayout = adminPayoutRow.extend({
+  userEmail: z.email(),
+  reference: z.string().optional(),
+});
+export type AdminPayout = z.infer<typeof adminPayout>;
+
+export const adminPayoutResponse = z.object({ payout: adminPayout });
+export type AdminPayoutResponse = z.infer<typeof adminPayoutResponse>;
+
+export const payoutSettleRequest = z.object({ reference: z.string().trim().min(1).max(100) });
+export type PayoutSettleRequest = z.infer<typeof payoutSettleRequest>;
+
+export const payoutFailRequest = reasonRequest;
+export type PayoutFailRequest = ReasonRequest;
 
 export const adminUserQuery = z.object({ email: z.email() });
 export type AdminUserQuery = z.infer<typeof adminUserQuery>;

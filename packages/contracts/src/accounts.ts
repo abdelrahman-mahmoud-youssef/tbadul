@@ -11,6 +11,9 @@ export const meResponse = z.object({
     twoFactor: z.boolean(),
   }),
   exchange: z.boolean(),
+  features: z
+    .object({ withdrawals: z.boolean(), notifications: z.boolean() })
+    .default({ withdrawals: false, notifications: false }),
 });
 export type MeResponse = z.infer<typeof meResponse>;
 

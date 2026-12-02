@@ -1,4 +1,9 @@
-import type { CampaignError, ResolveError, TaskError } from '@engagement-exchange/exchange';
+import type {
+  CampaignError,
+  PayoutError,
+  ResolveError,
+  TaskError,
+} from '@engagement-exchange/exchange';
 import { ApiError, iso } from '../http/errors.ts';
 
 export const campaignFailure = (error: CampaignError | ResolveError): ApiError => {
@@ -55,5 +60,34 @@ export const taskFailure = (error: TaskError): ApiError => {
         code: 'cooldown_active',
         details: { retryAt: iso(error.retryAt), waitMs: error.waitMs },
       });
+  }
+};
+
+export const payoutFailure = (error: PayoutError): ApiError => {
+  switch (error.kind) {
+    case 'withdrawals_frozen':
+    case 'payout_open':
+    case 'payout_not_found':
+      return new ApiError({ code: error.kind });
+    case 'payout_below_minimum':
+      return new ApiError({
+        code: 'payout_below_minimum',
+        details: { minimumMinor: error.minimumMinor.toString() },
+      });
+    case 'destination_not_ready':
+      return new ApiError({
+        code: 'destination_not_ready',
+        details: { usableAt: iso(error.usableAt) },
+      });
+    case 'insufficient_funds':
+      return new ApiError({
+        code: 'insufficient_funds',
+        details: {
+          requiredMinor: error.requiredMinor.toString(),
+          availableMinor: error.availableMinor.toString(),
+        },
+      });
+    case 'payout_not_open':
+      return new ApiError({ code: 'payout_not_open', details: { state: error.state } });
   }
 };
