@@ -446,12 +446,16 @@ export const drizzleTaskStore = (db: Executor): TaskStore => {
 
     sweepExpired: async (now, limit) => {
       const due = await db
-        .select({ id: reservations.id, targetId: reservations.targetId })
+        .select({
+          id: reservations.id,
+          targetId: reservations.targetId,
+          userId: reservations.userId,
+        })
         .from(reservations)
         .where(and(eq(reservations.state, 'reserved'), lte(reservations.expiresAt, new Date(now))))
         .limit(limit)
         .for('update', { skipLocked: true });
-      if (due.length === 0) return 0;
+      if (due.length === 0) return [];
       await db
         .update(reservations)
         .set({ state: 'expired', version: sql`${reservations.version} + 1` })
@@ -466,7 +470,7 @@ export const drizzleTaskStore = (db: Executor): TaskStore => {
       for (const [targetId, slots] of [...perTarget].sort(([a], [b]) => a.localeCompare(b))) {
         await giveBack(targetId, slots);
       }
-      return due.length;
+      return due.map(({ id, userId }) => ({ id, userId }));
     },
   };
 };

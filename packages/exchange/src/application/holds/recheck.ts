@@ -241,7 +241,7 @@ const applyDecision = (
     Math.max(now, hold.nextCheckAt),
     deps.policy.decision,
   );
-  return deps.unitOfWork.run(async ({ tasks, holds, ledger }) => {
+  return deps.unitOfWork.run(async ({ tasks, holds, ledger, notifier }) => {
     await tasks.lockCampaign(hold.campaignId);
     const locked = await holds.lock(hold.id);
     if (locked?.version !== version || locked.hold.state !== 'holding') return 'skipped';
@@ -268,6 +268,13 @@ const applyDecision = (
         hold.id,
         spotAfterRelease(decision.reason, now, deps.policy.spot, deps.random),
       );
+      await notifier.notify({
+        userId: hold.userId,
+        kind: 'reward_released',
+        key: `release:${hold.id}`,
+        amountMinor: hold.rewardMinor,
+        subjectId: hold.reservationId,
+      });
       return 'released';
     }
     await holds.save(resolve(hold, 'reversed', decision.reason, now), version);
@@ -276,6 +283,14 @@ const applyDecision = (
       { account: pending, minor: -hold.rewardMinor },
       { account: escrow, minor: hold.rewardMinor },
     ]);
+    await notifier.notify({
+      userId: hold.userId,
+      kind: 'reward_reversed',
+      key: `reverse:${hold.id}`,
+      amountMinor: hold.rewardMinor,
+      reason: decision.reason,
+      subjectId: hold.reservationId,
+    });
     return 'reversed';
   });
 };

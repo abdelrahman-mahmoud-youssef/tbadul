@@ -91,7 +91,10 @@ export interface TaskStore {
   release(reservation: Reservation, state: 'cancelled' | 'expired'): Promise<Reservation>;
   settle(reservation: Reservation, settlement: Settlement): Promise<Reservation>;
   recordCheck(check: TaskCheckRecord): Promise<string>;
-  sweepExpired(now: number, limit: number): Promise<number>;
+  sweepExpired(
+    now: number,
+    limit: number,
+  ): Promise<readonly { readonly id: string; readonly userId: string }[]>;
 }
 
 export interface TaskScope {

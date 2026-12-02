@@ -62,8 +62,23 @@ export const lifecycleWith = (deps: CampaignDeps) => {
     discard: (id: string, owner: string) => change(id, owner, discard),
     pause: (id: string, owner: string) => change(id, owner, pause),
     resume: (id: string, owner: string) => change(id, owner, resume),
-    suspend: (id: string, reason: string) =>
-      change(id, undefined, (campaign) => suspend(campaign, reason)),
+    suspend: (id: string, reason: string): Outcome<Campaign> =>
+      deps.unitOfWork.run(async (scope) => {
+        const found = await owned(scope, id, undefined);
+        if (!found.ok) return found;
+        const now = deps.clock.now();
+        const next = transitioned(suspend(found.value, reason));
+        if (!next.ok) return next;
+        await scope.notifier.notify({
+          userId: found.value.advertiserUserId,
+          kind: 'campaign_suspended',
+          key: `suspend:${id}:${String(now)}`,
+          reason,
+          subjectId: id,
+          title: found.value.title,
+        });
+        return ok(await scope.campaigns.save(next.value));
+      }),
     lift: (id: string) => change(id, undefined, lift),
     cancel,
     cancelAsAdmin: (id: string) => cancel(id, undefined),
@@ -86,6 +101,13 @@ export const lifecycleWith = (deps: CampaignDeps) => {
           return err({ kind: 'invalid_state', state: found.value.state });
         }
         await sweepEscrow(scope, found.value);
+        await scope.notifier.notify({
+          userId: found.value.advertiserUserId,
+          kind: 'campaign_completed',
+          key: `campaign_completed:${id}`,
+          subjectId: id,
+          title: found.value.title,
+        });
         return ok(await scope.campaigns.save(completed.value));
       }),
     endDue: async (limit: number): Promise<number> => {

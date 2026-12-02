@@ -10,6 +10,11 @@ import {
   drizzlePlatformAccountIds,
 } from './adapters/campaigns/drizzle-campaign-insights.ts';
 import { drizzleUnitOfWork } from './adapters/drizzle-unit-of-work.ts';
+import {
+  drizzleInbox,
+  drizzleNotifier,
+  silentNotifier,
+} from './adapters/notifications/drizzle-notifications.ts';
 import { drizzleOpsReader } from './adapters/ops/drizzle-ops-reader.ts';
 import { drizzlePayoutStore } from './adapters/payouts/drizzle-payout-store.ts';
 import { drizzleInvariants } from './adapters/reconciliation/drizzle-invariants.ts';
@@ -54,6 +59,7 @@ export interface ExchangeConfig {
   readonly trust: TrustPolicy;
   readonly recheck: RecheckPolicy & { readonly spreadMs: number; readonly tickLimit: number };
   readonly payouts: PayoutPolicy;
+  readonly notifications: boolean;
 }
 
 export interface ExchangeDeps {
@@ -73,8 +79,14 @@ export interface CampaignRequest {
 
 export const createExchange = (config: ExchangeConfig, deps: ExchangeDeps) => {
   const { db, verifier, clock } = deps;
+  const notifierOf = config.notifications
+    ? (tx: Transaction) => drizzleNotifier(tx, () => clock.now())
+    : () => silentNotifier;
+  const unitOfWork = <Scope>(scopeOf: (tx: Transaction) => Scope) =>
+    drizzleUnitOfWork(db, scopeOf, notifierOf);
+  const inbox = drizzleInbox(db);
   const campaignDeps: CampaignDeps = {
-    unitOfWork: drizzleUnitOfWork(db, (tx: Transaction) => ({
+    unitOfWork: unitOfWork((tx: Transaction) => ({
       campaigns: drizzleCampaignRepository(tx),
       activity: drizzleCampaignActivity(tx),
     })),
@@ -83,7 +95,7 @@ export const createExchange = (config: ExchangeConfig, deps: ExchangeDeps) => {
   };
   const taskDeps: TaskDeps = {
     reader: drizzleTaskReader(db),
-    unitOfWork: drizzleUnitOfWork(db, (tx: Transaction) => ({
+    unitOfWork: unitOfWork((tx: Transaction) => ({
       tasks: drizzleTaskStore(tx),
       holds: drizzleHoldRepository(tx),
     })),
@@ -99,7 +111,7 @@ export const createExchange = (config: ExchangeConfig, deps: ExchangeDeps) => {
   const insights = drizzleCampaignInsights(db);
   const lifecycle = lifecycleWith(campaignDeps);
   const trust = trustWith({
-    unitOfWork: drizzleUnitOfWork(db, (tx: Transaction) => ({ trust: drizzleTrustStore(tx) })),
+    unitOfWork: unitOfWork((tx: Transaction) => ({ trust: drizzleTrustStore(tx) })),
     clock,
     policy: config.trust,
   });
@@ -165,13 +177,19 @@ export const createExchange = (config: ExchangeConfig, deps: ExchangeDeps) => {
     },
     trust,
     payouts: payoutsWith({
-      unitOfWork: drizzleUnitOfWork(db, (tx: Transaction) => ({
+      unitOfWork: unitOfWork((tx: Transaction) => ({
         trust: drizzleTrustStore(tx),
         payouts: drizzlePayoutStore(tx),
       })),
       clock,
       policy: config.payouts,
     }),
+    notifications: {
+      list: (userId: string, limit: number, before?: string) => inbox.list(userId, limit, before),
+      unread: (userId: string) => inbox.unread(userId),
+      markRead: (userId: string, id: string) => inbox.markRead(userId, id, clock.now()),
+      markAllRead: (userId: string) => inbox.markAllRead(userId, clock.now()),
+    },
     ops: drizzleOpsReader(db),
     reconcile: reconcileWith({ invariants: drizzleInvariants(db), clock }),
     users: drizzleUserDirectory(db),

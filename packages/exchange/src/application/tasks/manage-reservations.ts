@@ -25,7 +25,18 @@ export const cancelReservationWith =
 export const sweepReservationsWith =
   (deps: TaskDeps) =>
   (limit: number): Promise<number> =>
-    deps.unitOfWork.run(({ tasks }) => tasks.sweepExpired(deps.clock.now(), limit));
+    deps.unitOfWork.run(async ({ tasks, notifier }) => {
+      const expired = await tasks.sweepExpired(deps.clock.now(), limit);
+      for (const { id, userId } of expired) {
+        await notifier.notify({
+          userId,
+          kind: 'task_expired',
+          key: `expire:${id}`,
+          subjectId: id,
+        });
+      }
+      return expired.length;
+    });
 
 export const readTasksWith = (deps: TaskDeps) => ({
   feed: (filter: Omit<FeedFilter, 'now'>) => deps.reader.feed({ ...filter, now: deps.clock.now() }),

@@ -104,33 +104,43 @@ export const payoutsWith = (deps: PayoutDeps) => ({
     }),
 
   decide: (id: string, decision: Decision, actorUserId: string) =>
-    deps.unitOfWork.run(async ({ payouts, ledger }): Promise<Result<Payout, PayoutError>> => {
-      const payout = await payouts.lock(id);
-      if (payout === undefined) return err({ kind: 'payout_not_found' });
-      if (payout.state !== 'requested')
-        return err({ kind: 'payout_not_open', state: payout.state });
-      const inFlight = {
-        kind: 'payout_in_flight',
-        userId: payout.userId,
-      } as const;
-      const counter =
-        decision.state === 'settled'
-          ? ({ kind: 'provider_clearing', provider: 'manual' } as const)
-          : ({ kind: 'user_wallet', userId: payout.userId } as const);
-      const posted = await ledger.postEntry({
-        idempotencyKey: `${keyOf(decision)}:${id}`,
-        kind: keyOf(decision),
-        ref: { type: 'payout', id },
-        currency: 'EGP',
-        actorUserId,
-        postings: [
-          { account: inFlight, minor: -payout.amountMinor },
-          { account: counter, minor: payout.amountMinor },
-        ],
-      });
-      if (!posted.ok) throw new Error(`payout ${id} has no money in flight`);
-      return ok(await payouts.decide(payout, decision, actorUserId, deps.clock.now()));
-    }),
+    deps.unitOfWork.run(
+      async ({ payouts, ledger, notifier }): Promise<Result<Payout, PayoutError>> => {
+        const payout = await payouts.lock(id);
+        if (payout === undefined) return err({ kind: 'payout_not_found' });
+        if (payout.state !== 'requested')
+          return err({ kind: 'payout_not_open', state: payout.state });
+        const inFlight = {
+          kind: 'payout_in_flight',
+          userId: payout.userId,
+        } as const;
+        const counter =
+          decision.state === 'settled'
+            ? ({ kind: 'provider_clearing', provider: 'manual' } as const)
+            : ({ kind: 'user_wallet', userId: payout.userId } as const);
+        const posted = await ledger.postEntry({
+          idempotencyKey: `${keyOf(decision)}:${id}`,
+          kind: keyOf(decision),
+          ref: { type: 'payout', id },
+          currency: 'EGP',
+          actorUserId,
+          postings: [
+            { account: inFlight, minor: -payout.amountMinor },
+            { account: counter, minor: payout.amountMinor },
+          ],
+        });
+        if (!posted.ok) throw new Error(`payout ${id} has no money in flight`);
+        await notifier.notify({
+          userId: payout.userId,
+          kind: decision.state === 'settled' ? 'payout_settled' : 'payout_failed',
+          key: `${keyOf(decision)}:${id}`,
+          amountMinor: payout.amountMinor,
+          subjectId: id,
+          ...(decision.state === 'failed' && { reason: decision.reason }),
+        });
+        return ok(await payouts.decide(payout, decision, actorUserId, deps.clock.now()));
+      },
+    ),
 
   list: (filter: PayoutListFilter) => deps.unitOfWork.run(({ payouts }) => payouts.list(filter)),
 

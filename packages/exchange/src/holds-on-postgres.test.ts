@@ -17,12 +17,7 @@ import {
   type DatabaseClient,
 } from '@engagement-exchange/db';
 import { providedDatabaseUrl } from '@engagement-exchange/db/testing';
-import {
-  drizzleLedger,
-  type AccountRef,
-  type Ledger,
-  type Transaction,
-} from '@engagement-exchange/ledger';
+import { drizzleLedger, type AccountRef, type Transaction } from '@engagement-exchange/ledger';
 import {
   accountId,
   type Check,
@@ -52,7 +47,8 @@ import { payoutsWith } from './application/payouts/payouts.ts';
 import { submitTaskWith } from './application/tasks/submit-task.ts';
 import { trustWith } from './application/trust/trust.ts';
 import { createExchange, type Exchange, type ExchangeConfig } from './create-exchange.ts';
-import type { UnitOfWork } from './ports/unit-of-work.ts';
+import type { Transactional, UnitOfWork } from './ports/unit-of-work.ts';
+import { drizzleNotifier } from './adapters/notifications/drizzle-notifications.ts';
 import { invariantIds, type InvariantResult } from './ports/reconciliation/invariant-store.ts';
 import type { ExchangeVerifier } from './ports/verifier.ts';
 import { corruptions, withoutRules } from './testing/reconciliation/corrupt.ts';
@@ -191,6 +187,7 @@ describe.skipIf(databaseUrl === null)(
         tickLimit: 100,
       },
       payouts: { minimumMinor: 10_000n, destinationDelayMs: day },
+      notifications: true,
     };
 
     afterAll(async () => {
@@ -598,6 +595,7 @@ describe.skipIf(databaseUrl === null)(
           const scope: Record<string, object> = {
             ...scopeOf(tx),
             ledger: drizzleLedger(tx),
+            notifier: drizzleNotifier(tx, () => clock.now()),
           };
           const [name, method] = crash;
           const target = scope[name] as
@@ -612,7 +610,7 @@ describe.skipIf(databaseUrl === null)(
               },
             };
           }
-          return work(scope as Scope & { readonly ledger: Ledger });
+          return work(scope as Scope & Transactional);
         }),
     });
 
@@ -1059,6 +1057,76 @@ describe.skipIf(databaseUrl === null)(
         exchange.payouts.decide(payout.id, { state: 'settled', reference: 'X' }, userId),
       ).resolves.toMatchObject({ ok: true });
       await expect(entriesKeyed(`payout_settle:${payout.id}`)).resolves.toBe(1);
+    });
+
+    const kindsFor = async (userId: string) =>
+      (await exchange.notifications.list(userId, 50)).map((item) => item.kind).sort();
+
+    it('notifies each money event once, in the transaction that made it', async () => {
+      const { advertiserId, targetId } = await fundedCampaign(2);
+      const kept = await performer();
+      const lost = await performer();
+      const expiring = await performer();
+      await held(kept, targetId);
+      await held(lost, targetId);
+      answers.set(lost.handle, unfollowed);
+      clock.advance(7 * day);
+      await tick();
+      await tick();
+      await tick();
+      const { userId, request } = await withdrawer();
+      const payout = await requested(request(20_000n));
+      await exchange.payouts.decide(payout.id, { state: 'settled', reference: 'R' }, userId);
+      const { targetId: other } = await fundedCampaign(1);
+      await reservedBy(expiring, other);
+      clock.advance(day);
+      await tick();
+
+      await expect(kindsFor(kept.userId)).resolves.toEqual(['reward_released']);
+      const reversal = (await exchange.notifications.list(lost.userId, 5))[0];
+      expect(reversal).toMatchObject({ kind: 'reward_reversed', reason: 'unfollowed' });
+      await expect(kindsFor(userId)).resolves.toEqual(['credit_added', 'payout_settled']);
+      await expect(kindsFor(expiring.userId)).resolves.toEqual(['task_expired']);
+      await expect(kindsFor(advertiserId)).resolves.toEqual([]);
+    });
+
+    it('marks notifications read one at a time or all at once', async () => {
+      const { userId, request } = await withdrawer();
+      const payout = await requested(request(20_000n));
+      await exchange.payouts.decide(payout.id, { state: 'failed', reason: 'number' }, userId);
+      const [newest] = await exchange.notifications.list(userId, 5);
+
+      await expect(exchange.notifications.unread(userId)).resolves.toBe(2);
+      await expect(exchange.notifications.markRead(userId, newest?.id ?? '')).resolves.toBe(true);
+      await expect(exchange.notifications.markRead(randomUUID(), newest?.id ?? '')).resolves.toBe(
+        false,
+      );
+      await expect(exchange.notifications.unread(userId)).resolves.toBe(1);
+      await expect(exchange.notifications.markAllRead(userId)).resolves.toBe(1);
+      await expect(exchange.notifications.unread(userId)).resolves.toBe(0);
+      expect(newest).toMatchObject({
+        kind: 'payout_failed',
+        reason: 'number',
+        amountMinor: 20_000n,
+      });
+    });
+
+    it('writes no notification while notifications are off', async () => {
+      const quiet = createExchange(
+        { ...config, notifications: false },
+        { db, verifier, clock, random: () => randomValue },
+      );
+      const userId = await newUser();
+
+      await quiet.trust.credit({
+        reference: randomUUID(),
+        userId,
+        amountMinor: 500n,
+        memo: 'seed',
+        actorUserId: userId,
+      });
+
+      await expect(exchange.notifications.unread(userId)).resolves.toBe(0);
     });
 
     it('reports each invariant that a corrupted ledger or schedule breaks', async () => {

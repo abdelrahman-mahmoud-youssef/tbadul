@@ -127,3 +127,8 @@ export {
   type PayoutChannel,
   type PayoutState,
 } from './ports/payouts/payout-store.ts';
+export {
+  notificationKinds,
+  type Notification,
+  type NotificationKind,
+} from './ports/notifications/notifier.ts';
