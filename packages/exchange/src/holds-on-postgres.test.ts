@@ -17,7 +17,12 @@ import {
   type DatabaseClient,
 } from '@engagement-exchange/db';
 import { providedDatabaseUrl } from '@engagement-exchange/db/testing';
-import { drizzleLedger, type AccountRef } from '@engagement-exchange/ledger';
+import {
+  drizzleLedger,
+  type AccountRef,
+  type Ledger,
+  type Transaction,
+} from '@engagement-exchange/ledger';
 import {
   accountId,
   type Check,
@@ -30,7 +35,22 @@ import { manualClock } from '@engagement-exchange/verification/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { drizzleInvariants } from './adapters/reconciliation/drizzle-invariants.ts';
 import { recheckJob, type RecheckJob } from './application/holds/tick.ts';
-import { createExchange, type Exchange } from './create-exchange.ts';
+import {
+  drizzleCampaignActivity,
+  drizzleCampaignRepository,
+} from './adapters/campaigns/drizzle-campaign-repository.ts';
+import {
+  drizzleHoldReader,
+  drizzleHoldRepository,
+} from './adapters/holds/drizzle-hold-repository.ts';
+import { drizzleTaskReader, drizzleTaskStore } from './adapters/tasks/drizzle-task-repository.ts';
+import { drizzleTrustStore } from './adapters/trust/drizzle-trust-store.ts';
+import { lifecycleWith } from './application/campaigns/lifecycle.ts';
+import { recheckWith } from './application/holds/recheck.ts';
+import { submitTaskWith } from './application/tasks/submit-task.ts';
+import { trustWith } from './application/trust/trust.ts';
+import { createExchange, type Exchange, type ExchangeConfig } from './create-exchange.ts';
+import type { UnitOfWork } from './ports/unit-of-work.ts';
 import { invariantIds, type InvariantResult } from './ports/reconciliation/invariant-store.ts';
 import type { ExchangeVerifier } from './ports/verifier.ts';
 import { corruptions, withoutRules } from './testing/reconciliation/corrupt.ts';
@@ -64,8 +84,11 @@ describe.skipIf(databaseUrl === null)(
 
     const answerFor = (performer: string): Answer => answers.get(performer) ?? verified;
 
-    const listVerdict = (check: CheckOf<'follows'> | CheckOf<'liked'>): Verdict<'follows'> => {
-      const answer = answerFor(check.performer.value);
+    const listVerdict = (
+      check: CheckOf<'follows'> | CheckOf<'liked'>,
+      answerOf: (performer: string) => Answer,
+    ): Verdict<'follows'> => {
+      const answer = answerOf(check.performer.value);
       const base = { check: check as CheckOf<'follows'>, attempts: [] };
       switch (answer.outcome) {
         case 'verified':
@@ -92,7 +115,7 @@ describe.skipIf(databaseUrl === null)(
       }
     };
 
-    const verifier: ExchangeVerifier = {
+    const verifierAnswering = (answerOf: (performer: string) => Answer): ExchangeVerifier => ({
       verify: ((check: Check) =>
         Promise.resolve(
           check.kind === 'profile'
@@ -108,64 +131,64 @@ describe.skipIf(databaseUrl === null)(
                   ...(!countless.has(check.subject.value) && { followingCount: 40 }),
                 },
               }
-            : listVerdict(check),
+            : listVerdict(check, answerOf),
         )) as ExchangeVerifier['verify'],
       verifyPerformer: (recheck, options) => {
         recheckCalls.push({ recheck, options });
         return Promise.resolve({
           follows: recheck.follows.map((target) =>
-            listVerdict({ kind: 'follows', performer: recheck.performer, ...target }),
+            listVerdict({ kind: 'follows', performer: recheck.performer, ...target }, answerOf),
           ),
           liked: recheck.liked.map(
             (content) =>
-              listVerdict({
-                kind: 'liked',
-                performer: recheck.performer,
-                content,
-              }) as unknown as Verdict<'liked'>,
+              listVerdict(
+                { kind: 'liked', performer: recheck.performer, content },
+                answerOf,
+              ) as unknown as Verdict<'liked'>,
           ),
         });
       },
-    };
+    });
+
+    const verifier = verifierAnswering(answerFor);
 
     beforeAll(() => {
       client = createDatabase(databaseUrl ?? '');
       db = client.db;
-      exchange = createExchange(
-        {
-          pricing: {
-            feeRateBps: 2000n,
-            feeMinMinor: 100n,
-            rewardMinMinor: { follow: 50n, like: 25n, comment: 100n },
-          },
-          tasks: {
-            reservationTtlMs: 15 * 60_000,
-            maxOpenReservations: 5,
-            dailyTaskCap: 50,
-            throttleRate: 0.3,
-            throttleMinSample: 10,
-            reversalWindowMs: 30 * day,
-            cooldown: { stepsMs: [30_000], afterwardsMs: 60_000 },
-            plan: { holdPeriodMs: 7 * day, checkCount: 2, minGapMs: 12 * hour },
-          },
-          trust: { freezeThreshold: 3, strikeWindowMs: 30 * day },
-          recheck: {
-            decision: {
-              extensionStepMs: day,
-              maxExtensionMs: 14 * day,
-              backoffMs: 6 * hour,
-              outageRelease: 'release',
-            },
-            spot: { rate: 0.05, windowMs: 30 * day, backoffMs: 6 * hour },
-            batchWindowMs: 6 * hour,
-            maxPages: 10,
-            spreadMs: 4 * hour,
-            tickLimit: 100,
-          },
-        },
-        { db, verifier, clock, random: () => randomValue },
-      );
+      exchange = createExchange(config, { db, verifier, clock, random: () => randomValue });
     });
+
+    const config: ExchangeConfig = {
+      pricing: {
+        feeRateBps: 2000n,
+        feeMinMinor: 100n,
+        rewardMinMinor: { follow: 50n, like: 25n, comment: 100n },
+      },
+      tasks: {
+        reservationTtlMs: 15 * 60_000,
+        maxOpenReservations: 5,
+        dailyTaskCap: 50,
+        throttleRate: 0.3,
+        throttleMinSample: 10,
+        reversalWindowMs: 30 * day,
+        cooldown: { stepsMs: [30_000], afterwardsMs: 60_000 },
+        plan: { holdPeriodMs: 7 * day, checkCount: 2, minGapMs: 12 * hour },
+      },
+      trust: { freezeThreshold: 3, strikeWindowMs: 30 * day },
+      recheck: {
+        decision: {
+          extensionStepMs: day,
+          maxExtensionMs: 14 * day,
+          backoffMs: 6 * hour,
+          outageRelease: 'release',
+        },
+        spot: { rate: 0.05, windowMs: 30 * day, backoffMs: 6 * hour },
+        batchWindowMs: 6 * hour,
+        maxPages: 10,
+        spreadMs: 4 * hour,
+        tickLimit: 100,
+      },
+    };
 
     afterAll(async () => {
       await client.close();
@@ -561,6 +584,292 @@ describe.skipIf(databaseUrl === null)(
       expect(asked?.recheck.performerFollowingCount).toBeUndefined();
     });
 
+    type Crash = readonly [scope: string, method: string];
+
+    const crashing = <Scope extends object>(
+      crash: Crash,
+      scopeOf: (tx: Transaction) => Scope,
+    ): UnitOfWork<Scope> => ({
+      run: (work) =>
+        db.transaction((tx) => {
+          const scope: Record<string, object> = {
+            ...scopeOf(tx),
+            ledger: drizzleLedger(tx),
+          };
+          const [name, method] = crash;
+          const target = scope[name] as
+            Record<string, (...args: unknown[]) => Promise<unknown>> | undefined;
+          const real = target?.[method];
+          if (target !== undefined && real !== undefined) {
+            scope[name] = {
+              ...target,
+              [method]: async (...args: unknown[]) => {
+                await real(...args);
+                throw new Error(`crash after ${name}.${method}`);
+              },
+            };
+          }
+          return work(scope as Scope & { readonly ledger: Ledger });
+        }),
+    });
+
+    const taskScope = (tx: Transaction) => ({
+      tasks: drizzleTaskStore(tx),
+      holds: drizzleHoldRepository(tx),
+    });
+
+    const campaignScope = (tx: Transaction) => ({
+      campaigns: drizzleCampaignRepository(tx),
+      activity: drizzleCampaignActivity(tx),
+    });
+
+    const plain = (): UnitOfWork<ReturnType<typeof taskScope>> =>
+      crashing(['none', 'none'], taskScope);
+
+    const rechecking = (
+      unitOfWork: UnitOfWork<ReturnType<typeof taskScope>>,
+      answering: ExchangeVerifier = verifier,
+    ) =>
+      recheckWith({
+        holds: drizzleHoldReader(db),
+        tasks: drizzleTaskReader(db),
+        unitOfWork,
+        verifier: answering,
+        clock,
+        random: () => randomValue,
+        policy: config.recheck,
+        recordStrike: exchange.trust.recordStrike,
+        settleCampaign: () => Promise.resolve(),
+      });
+
+    const entriesKeyed = async (key: string) =>
+      (await db.select().from(ledgerEntries)).filter((row) => row.idempotencyKey === key).length;
+
+    const toTheGate = async (reservationId: string): Promise<string> => {
+      clock.advance(7 * day);
+      return (await holdOf(reservationId))?.id ?? '';
+    };
+
+    const reservedBy = async (p: Performer, targetId: string): Promise<string> => {
+      answers.set(p.handle, unfollowed);
+      const reserved = await exchange.tasks.reserve({
+        userId: p.userId,
+        targetId,
+        claimId: p.claimId,
+      });
+      answers.set(p.handle, verified);
+      if (!reserved.ok) throw new Error(JSON.stringify(reserved.error));
+      return reserved.value.id;
+    };
+
+    const settlingCrashes: readonly Crash[] = [
+      ['holds', 'save'],
+      ['tasks', 'settle'],
+      ['ledger', 'postEntry'],
+    ];
+
+    it.each([
+      ['tasks', 'markHeld'],
+      ['holds', 'insert'],
+      ['ledger', 'postEntry'],
+    ] as const)('persists nothing when completing a task crashes after %s.%s', async (...crash) => {
+      const { campaignId, targetId } = await fundedCampaign(1);
+      const p = await performer();
+      const reservationId = await reservedBy(p, targetId);
+      const escrow = await balance({ kind: 'campaign_escrow', campaignId });
+      const crashed = submitTaskWith({
+        reader: drizzleTaskReader(db),
+        unitOfWork: crashing(crash, taskScope),
+        verifier,
+        clock,
+        random: () => randomValue,
+        policy: config.tasks,
+      });
+
+      await expect(crashed(reservationId, p.userId)).rejects.toThrow('crash after');
+
+      expect((await reservationRow(reservationId))?.state).toBe('reserved');
+      expect(await holdOf(reservationId)).toBeUndefined();
+      expect(await checksOf(reservationId)).toEqual([]);
+      await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(escrow);
+      await expect(balance({ kind: 'user_pending', userId: p.userId })).resolves.toBe(0n);
+      await expect(exchange.tasks.submit(reservationId, p.userId)).resolves.toMatchObject({
+        ok: true,
+      });
+      await expect(entriesKeyed(`complete:${reservationId}`)).resolves.toBe(1);
+    });
+
+    it.each(settlingCrashes)(
+      'persists nothing when a release crashes after %s.%s',
+      async (...crash) => {
+        const { campaignId, targetId } = await fundedCampaign(1);
+        const p = await performer();
+        const reservationId = await held(p, targetId);
+        const holdId = await toTheGate(reservationId);
+        const escrow = await balance({ kind: 'campaign_escrow', campaignId });
+
+        await expect(rechecking(crashing(crash, taskScope)).recheckPerformer(p.id)).rejects.toThrow(
+          'crash after',
+        );
+
+        expect((await holdOf(reservationId))?.state).toBe('holding');
+        expect((await reservationRow(reservationId))?.state).toBe('held');
+        await expect(balance({ kind: 'user_pending', userId: p.userId })).resolves.toBe(500n);
+        await expect(balance({ kind: 'user_wallet', userId: p.userId })).resolves.toBe(0n);
+        await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(escrow);
+        await exchange.holds.recheckPerformer(p.id);
+        expect((await holdOf(reservationId))?.state).toBe('released');
+        await expect(entriesKeyed(`release:${holdId}`)).resolves.toBe(1);
+        await expect(balance({ kind: 'user_wallet', userId: p.userId })).resolves.toBe(500n);
+      },
+    );
+
+    it.each(settlingCrashes)(
+      'persists nothing when a reversal crashes after %s.%s',
+      async (...crash) => {
+        const { campaignId, targetId } = await fundedCampaign(1);
+        const p = await performer();
+        const reservationId = await held(p, targetId);
+        const holdId = await toTheGate(reservationId);
+        const escrow = await balance({ kind: 'campaign_escrow', campaignId });
+        answers.set(p.handle, unfollowed);
+
+        await expect(rechecking(crashing(crash, taskScope)).recheckPerformer(p.id)).rejects.toThrow(
+          'crash after',
+        );
+
+        expect((await holdOf(reservationId))?.state).toBe('holding');
+        await expect(slotsTaken(targetId)).resolves.toBe(1);
+        await expect(balance({ kind: 'user_pending', userId: p.userId })).resolves.toBe(500n);
+        await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(escrow);
+        await exchange.holds.recheckPerformer(p.id);
+        expect((await holdOf(reservationId))?.state).toBe('reversed');
+        await expect(entriesKeyed(`reverse:${holdId}`)).resolves.toBe(1);
+        await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(escrow + 500n);
+      },
+    );
+
+    it.each([
+      ['campaigns', 'save'],
+      ['ledger', 'postEntry'],
+    ] as const)('persists nothing when a cancel refund crashes after %s.%s', async (...crash) => {
+      const { advertiserId, campaignId } = await fundedCampaign(2);
+      const wallet = await balance({ kind: 'user_wallet', userId: advertiserId });
+      const crashed = lifecycleWith({
+        unitOfWork: crashing(crash, campaignScope),
+        clock,
+        pricing: config.pricing,
+      });
+
+      await expect(crashed.cancel(campaignId, advertiserId)).rejects.toThrow('crash after');
+
+      await expect(campaignState(campaignId)).resolves.toBe('active');
+      await expect(balance({ kind: 'user_wallet', userId: advertiserId })).resolves.toBe(wallet);
+      await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(1_200n);
+      await expect(exchange.campaigns.cancel(campaignId, advertiserId)).resolves.toMatchObject({
+        ok: true,
+      });
+      await expect(entriesKeyed(`cancel_refund:${campaignId}`)).resolves.toBe(1);
+      await expect(balance({ kind: 'user_wallet', userId: advertiserId })).resolves.toBe(
+        wallet + 1_200n,
+      );
+    });
+
+    it.each([
+      ['campaigns', 'save'],
+      ['ledger', 'postEntry'],
+    ] as const)('persists nothing when a sweep crashes after %s.%s', async (...crash) => {
+      const { advertiserId, campaignId, targetId } = await fundedCampaign(2);
+      const p = await performer();
+      const reservationId = await reservedBy(p, targetId);
+      await exchange.campaigns.cancel(campaignId, advertiserId);
+      await exchange.tasks.cancel(reservationId, p.userId);
+      const wallet = await balance({ kind: 'user_wallet', userId: advertiserId });
+      const crashed = lifecycleWith({
+        unitOfWork: crashing(crash, campaignScope),
+        clock,
+        pricing: config.pricing,
+      });
+
+      await expect(crashed.close(campaignId)).rejects.toThrow('crash after');
+
+      await expect(campaignState(campaignId)).resolves.toBe('cancelling');
+      await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(600n);
+      await expect(exchange.campaigns.close(campaignId)).resolves.toMatchObject({
+        ok: true,
+      });
+      await expect(campaignState(campaignId)).resolves.toBe('cancelled');
+      await expect(entriesKeyed(`sweep:${campaignId}`)).resolves.toBe(1);
+      await expect(balance({ kind: 'user_wallet', userId: advertiserId })).resolves.toBe(
+        wallet + 600n,
+      );
+    });
+
+    it('persists nothing when a manual credit crashes after its ledger entry', async () => {
+      const userId = await newUser();
+      const reference = randomUUID();
+      const credit = {
+        reference,
+        userId,
+        amountMinor: 700n,
+        memo: 'test',
+        actorUserId: userId,
+      };
+      const crashed = trustWith({
+        unitOfWork: crashing(['ledger', 'postEntry'], (tx) => ({
+          trust: drizzleTrustStore(tx),
+        })),
+        clock,
+        policy: config.trust,
+      });
+
+      await expect(crashed.credit(credit)).rejects.toThrow('crash after');
+
+      await expect(balance({ kind: 'user_wallet', userId })).resolves.toBe(0n);
+      await expect(exchange.trust.credit(credit)).resolves.toMatchObject({
+        ok: true,
+      });
+      await expect(exchange.trust.credit(credit)).resolves.toMatchObject({
+        ok: true,
+      });
+      await expect(entriesKeyed(`adjust:${reference}`)).resolves.toBe(1);
+      await expect(balance({ kind: 'user_wallet', userId })).resolves.toBe(700n);
+    });
+
+    it('settles a hold exactly once when a release races a reversal', async () => {
+      for (let round = 0; round < 5; round += 1) {
+        const { campaignId, targetId } = await fundedCampaign(1);
+        const p = await performer();
+        const reservationId = await held(p, targetId);
+        const holdId = await toTheGate(reservationId);
+
+        const results = await Promise.allSettled([
+          rechecking(
+            plain(),
+            verifierAnswering(() => verified),
+          ).recheckPerformer(p.id),
+          rechecking(
+            plain(),
+            verifierAnswering(() => unfollowed),
+          ).recheckPerformer(p.id),
+        ]);
+
+        expect(results.map((result) => result.status)).toEqual(['fulfilled', 'fulfilled']);
+        const released = await entriesKeyed(`release:${holdId}`);
+        const reversed = await entriesKeyed(`reverse:${holdId}`);
+        expect(released + reversed).toBe(1);
+        const state = (await holdOf(reservationId))?.state;
+        expect(state).toBe(released === 1 ? 'released' : 'reversed');
+        await expect(balance({ kind: 'user_pending', userId: p.userId })).resolves.toBe(0n);
+        await expect(balance({ kind: 'user_wallet', userId: p.userId })).resolves.toBe(
+          released === 1 ? 500n : 0n,
+        );
+        await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(
+          released === 1 ? 0n : 600n,
+        );
+      }
+      await expect(exchange.reconcile()).resolves.toMatchObject({ ok: true });
+    });
     it('reports each invariant that a corrupted ledger or schedule breaks', async () => {
       const { targetId } = await fundedCampaign(3);
       const p = await performer();
