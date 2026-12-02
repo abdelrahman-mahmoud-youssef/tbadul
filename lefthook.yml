@@ -16,3 +16,4 @@ pre-push:
   jobs:
     - run: pnpm typecheck
     - run: pnpm turbo run test --concurrency=1
+    - run: pnpm turbo run build --filter=@engagement-exchange/api... && pnpm --filter @engagement-exchange/api boot-check
