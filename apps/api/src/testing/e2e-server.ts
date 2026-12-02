@@ -21,7 +21,15 @@ const world = createWorld(Date.now());
 const created = await createApp(
   worldEnv(
     { databaseUrl: database.connectionString, webOrigin: settings.E2E_WEB_ORIGIN },
-    { EXCHANGE_ENABLED: 'true', WITHDRAWALS_ENABLED: 'true', NOTIFICATIONS_ENABLED: 'true' },
+    {
+      EXCHANGE_ENABLED: 'true',
+      WITHDRAWALS_ENABLED: 'true',
+      NOTIFICATIONS_ENABLED: 'true',
+      FEED_FILTERS_ENABLED: 'true',
+      CAMPAIGN_ANALYTICS_ENABLED: 'true',
+      SETTINGS_ENABLED: 'true',
+      LANDING_SECTIONS_ENABLED: 'true',
+    },
   ),
   { parts: { sources: sourcesOf(world), clock: world.clock } },
 );

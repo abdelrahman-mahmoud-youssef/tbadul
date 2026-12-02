@@ -112,6 +112,12 @@ test('funds a campaign, holds the reward of a follow and releases it after seven
   await expect(
     owner.page.getByText(messages.exchange.campaignStates.completed).first(),
   ).toBeVisible();
+  await expect(
+    owner.page.getByRole('heading', { name: messages.campaignAnalytics.title }),
+  ).toBeVisible();
+  await expect(
+    owner.page.getByRole('img', { name: messages.campaignAnalytics.chartLabel }),
+  ).toBeVisible();
 });
 
 test('reverses a hold when the follow is withdrawn and opens the slot again', async ({
@@ -234,4 +240,21 @@ test('rings the bell for a credit and clears it when everything is read', async 
   await expect(
     page.getByRole('link', { name: messages.notifications.bell, exact: true }),
   ).toBeVisible();
+});
+
+test('sorts the feed by reward and renames the account in settings', async ({ browser }) => {
+  const doer = await performer(browser);
+  const { page } = doer;
+  await page.goto('/tasks');
+  await page.getByLabel(messages.tasks.sortLabel).selectOption(messages.tasks.sortReward);
+  await page.getByRole('button', { name: messages.tasks.applyFilters }).click();
+  await expect(page).toHaveURL(/sort=reward/);
+
+  await page.getByRole('link', { name: messages.nav.settings }).click();
+  await page.getByLabel(messages.settings.nameLabel, { exact: true }).fill('منفذ تجريبي');
+  await page.getByRole('button', { name: messages.settings.saveName }).click();
+  await expect(page.getByText(messages.settings.done.name)).toBeVisible();
+  await expect(page.getByText(messages.settings.thisDevice)).toBeVisible();
+  await page.getByRole('button', { name: messages.settings.signOutOthers }).click();
+  await expect(page.getByText(messages.settings.done.sessions)).toBeVisible();
 });

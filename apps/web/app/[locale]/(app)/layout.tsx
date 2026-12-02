@@ -10,6 +10,7 @@ export default async function SignedInLayout({ children }: LayoutProps<'/[locale
       role={session.user.role}
       exchange={session.exchange}
       notifications={session.features.notifications}
+      settings={session.features.settings}
     >
       {children}
     </AppShell>

@@ -9,6 +9,7 @@ const viewports = [
 const themes = ['light', 'dark'] as const;
 
 export const audit = async (page: Page, name: string): Promise<void> => {
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
   for (const theme of themes) {
     for (const viewport of viewports) {
       await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });

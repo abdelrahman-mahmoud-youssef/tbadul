@@ -12,6 +12,7 @@ export default async function AdminLayout({ children }: LayoutProps<'/[locale]'>
       role={session.user.role}
       exchange={session.exchange}
       notifications={session.features.notifications}
+      settings={session.features.settings}
     >
       {children}
     </AppShell>

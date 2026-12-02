@@ -1,9 +1,19 @@
 import type { UserRole } from '@engagement-exchange/contracts';
-import { History, ListChecks, Megaphone, ShieldCheck, UserRound, Wallet } from 'lucide-react';
+import {
+  History,
+  ListChecks,
+  Megaphone,
+  Settings,
+  ShieldCheck,
+  UserRound,
+  Wallet,
+} from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { Wordmark } from '@/components/brand/wordmark';
 import { ThemeSwitch } from '@/components/theme/theme-switch';
+import { buttonVariants } from '@/components/ui/button';
+import { LocaleLink } from '@/i18n/locale-link';
 import { localizedPath } from '@/i18n/paths';
 import { NavLink } from './nav-link';
 import { NotificationBell } from './notification-bell';
@@ -13,6 +23,7 @@ interface AppShellProps {
   readonly role: UserRole;
   readonly exchange: boolean;
   readonly notifications: boolean;
+  readonly settings: boolean;
   readonly children: ReactNode;
 }
 
@@ -43,7 +54,13 @@ const adminLink: ShellLink = {
   icon: <ShieldCheck aria-hidden="true" />,
 };
 
-export async function AppShell({ role, exchange, notifications, children }: AppShellProps) {
+export async function AppShell({
+  role,
+  exchange,
+  notifications,
+  settings,
+  children,
+}: AppShellProps) {
   const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   const links = [
     ...(exchange ? exchangeLinks : []),
@@ -76,6 +93,15 @@ export async function AppShell({ role, exchange, notifications, children }: AppS
           </div>
           <div className="flex items-center gap-1">
             {notifications && <NotificationBell />}
+            {settings && (
+              <LocaleLink
+                href="/settings"
+                aria-label={t('nav.settings')}
+                className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+              >
+                <Settings aria-hidden="true" />
+              </LocaleLink>
+            )}
             <ThemeSwitch />
             <SignOutButton label={t('auth.signOut')} home={localizedPath('/', locale)} />
           </div>
