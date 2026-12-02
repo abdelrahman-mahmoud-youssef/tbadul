@@ -220,3 +220,18 @@ test('waits a day on a new payout account, then an admin settles the withdrawal'
   await expect(page.getByText(messages.exchange.payoutStates.settled)).toBeVisible();
   expect(await tick()).toBe(true);
 });
+
+test('rings the bell for a credit and clears it when everything is read', async ({ browser }) => {
+  const { page } = await advertiser(browser, '2500');
+  await page.goto('/wallet');
+
+  await page.getByRole('link', { name: new RegExp(`^${messages.notifications.bell}:`) }).click();
+  await expect(page).toHaveURL(/\/notifications$/);
+  await expect(page.getByRole('button', { name: messages.notifications.markRead })).toHaveCount(1);
+  await page.getByRole('button', { name: messages.notifications.markAll }).click();
+
+  await expect(page.getByRole('button', { name: messages.notifications.markRead })).toHaveCount(0);
+  await expect(
+    page.getByRole('link', { name: messages.notifications.bell, exact: true }),
+  ).toBeVisible();
+});

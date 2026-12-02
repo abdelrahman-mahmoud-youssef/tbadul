@@ -51,4 +51,10 @@ export const screens: readonly Screen[] = [
   { name: 'wallet', path: '/wallet', heading: messages.wallet.title, as: 'user' },
   { name: 'tasks', path: '/tasks', heading: messages.tasks.title, as: 'user' },
   { name: 'history', path: '/history', heading: messages.history.title, as: 'user' },
+  {
+    name: 'notifications',
+    path: '/notifications',
+    heading: messages.notifications.title,
+    as: 'user',
+  },
 ];

@@ -6,11 +6,13 @@ import { Wordmark } from '@/components/brand/wordmark';
 import { ThemeSwitch } from '@/components/theme/theme-switch';
 import { localizedPath } from '@/i18n/paths';
 import { NavLink } from './nav-link';
+import { NotificationBell } from './notification-bell';
 import { SignOutButton } from './sign-out-button';
 
 interface AppShellProps {
   readonly role: UserRole;
   readonly exchange: boolean;
+  readonly notifications: boolean;
   readonly children: ReactNode;
 }
 
@@ -41,7 +43,7 @@ const adminLink: ShellLink = {
   icon: <ShieldCheck aria-hidden="true" />,
 };
 
-export async function AppShell({ role, exchange, children }: AppShellProps) {
+export async function AppShell({ role, exchange, notifications, children }: AppShellProps) {
   const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   const links = [
     ...(exchange ? exchangeLinks : []),
@@ -73,6 +75,7 @@ export async function AppShell({ role, exchange, children }: AppShellProps) {
             <Wordmark />
           </div>
           <div className="flex items-center gap-1">
+            {notifications && <NotificationBell />}
             <ThemeSwitch />
             <SignOutButton label={t('auth.signOut')} home={localizedPath('/', locale)} />
           </div>

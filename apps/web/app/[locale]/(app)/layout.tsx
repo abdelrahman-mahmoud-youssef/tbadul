@@ -6,7 +6,11 @@ export default async function SignedInLayout({ children }: LayoutProps<'/[locale
   const session = await currentSession();
   if (session === null) return redirectToSignIn();
   return (
-    <AppShell role={session.user.role} exchange={session.exchange}>
+    <AppShell
+      role={session.user.role}
+      exchange={session.exchange}
+      notifications={session.features.notifications}
+    >
       {children}
     </AppShell>
   );

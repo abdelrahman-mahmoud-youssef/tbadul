@@ -630,5 +630,27 @@
       "settled": "سُجّل التحويل.",
       "failed": "سُجّل التعذر وأُعيد المبلغ إلى المحفظة."
     }
+  },
+  "notifications": {
+    "title": "الإشعارات",
+    "bell": "الإشعارات",
+    "bellUnread": "الإشعارات: {count, plural, one {إشعار واحد غير مقروء} two {إشعاران غير مقروءين} few {# إشعارات غير مقروءة} many {# إشعارًا غير مقروء} other {# إشعار غير مقروء}}",
+    "empty": "لا توجد إشعارات بعد.",
+    "unreadLabel": "غير مقروء:",
+    "markRead": "تعليم كمقروء",
+    "markAll": "تعليم الكل كمقروء",
+    "older": "إشعارات أقدم",
+    "kinds": {
+      "reward_released": "وصلت مكافأتك {amount} إلى محفظتك.",
+      "reward_reversed": "أُلغيت مكافأة {amount} أثناء المراجعة: {reason}",
+      "task_expired": "انتهت مهلة مهمة حجزتها قبل أن ترسلها، فأصبحت متاحة لغيرك.",
+      "campaign_completed": "اكتملت حملتك «{title}».",
+      "campaign_suspended": "أوقفت الإدارة حملتك «{title}»: {reason}",
+      "credit_added": "أُضيف {amount} إلى محفظتك.",
+      "strike_recorded": "سُجّلت عليك مخالفة: {reason}",
+      "withdrawals_frozen": "أُوقف السحب من حسابك مؤقتًا للمراجعة.",
+      "payout_settled": "تم تحويل طلب السحب {amount}.",
+      "payout_failed": "تعذّر تحويل طلب السحب {amount} وأُعيد المبلغ إلى محفظتك: {reason}"
+    }
   }
 }
