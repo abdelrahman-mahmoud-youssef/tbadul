@@ -34,6 +34,12 @@ export const screens: readonly Screen[] = [
     heading: messages.adminCampaigns.title,
     as: 'secure-admin',
   },
+  {
+    name: 'admin-payouts',
+    path: '/admin/payouts',
+    heading: messages.adminPayouts.title,
+    as: 'secure-admin',
+  },
   { name: 'admin-ops', path: '/admin/ops', heading: messages.adminOps.title, as: 'secure-admin' },
   { name: 'campaigns', path: '/campaigns', heading: messages.campaigns.title, as: 'user' },
   {

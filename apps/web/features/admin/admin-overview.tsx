@@ -11,14 +11,14 @@ import { formatDateTime, formatNumber } from '@/lib/format';
 import { serverRequest } from '@/lib/server-api';
 import { Button } from '@/components/ui/button';
 import { addPoolAccount, togglePoolAccount } from './pool-actions';
+import { fieldClass as baseField } from '@/lib/field-class';
 
 interface AdminOverviewProps {
   readonly added: string | undefined;
   readonly error: string | undefined;
 }
 
-const fieldClass =
-  'min-h-touch w-full rounded-lg border border-input bg-card px-3 text-start text-base text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive';
+const fieldClass = `${baseField} text-start`;
 
 export async function AdminOverview({ added, error }: AdminOverviewProps) {
   const addition = poolAddition.safeParse(added);

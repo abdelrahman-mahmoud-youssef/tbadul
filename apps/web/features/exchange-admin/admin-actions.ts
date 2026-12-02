@@ -3,6 +3,7 @@
 import {
   adjustmentResponse,
   adminCampaignResponse,
+  adminPayoutResponse,
   adminUserResponse,
   userExchangeSummary,
 } from '@engagement-exchange/contracts';
@@ -113,4 +114,31 @@ export async function unsuspendCampaign(form: FormData): Promise<never> {
     'unsuspended',
   );
   return go(backToCampaigns(form, query));
+}
+
+const payoutPath = (form: FormData): AppPath =>
+  `/admin/payouts/${encodeURIComponent(formText(form, 'payoutId'))}`;
+
+export async function settlePayout(form: FormData): Promise<never> {
+  const query = await outcome(
+    () =>
+      serverRequest(adminPayoutResponse, `${payoutPath(form)}/settle`, {
+        method: 'POST',
+        body: { reference: formText(form, 'reference') },
+      }),
+    'settled',
+  );
+  return go(`${payoutPath(form)}?${query}`);
+}
+
+export async function failPayout(form: FormData): Promise<never> {
+  const query = await outcome(
+    () =>
+      serverRequest(adminPayoutResponse, `${payoutPath(form)}/fail`, {
+        method: 'POST',
+        body: { reason: formText(form, 'reason') },
+      }),
+    'failed',
+  );
+  return go(`${payoutPath(form)}?${query}`);
 }

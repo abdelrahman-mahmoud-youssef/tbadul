@@ -1,3 +1,5 @@
+import { fieldClass as baseField } from '@/lib/field-class';
+
 export const twoFactorPost = (path: 'enable' | 'verify-totp', body: object): Promise<Response> =>
   fetch(`/api/auth/two-factor/${path}`, {
     method: 'POST',
@@ -6,8 +8,7 @@ export const twoFactorPost = (path: 'enable' | 'verify-totp', body: object): Pro
     signal: AbortSignal.timeout(15_000),
   });
 
-export const fieldClass =
-  'min-h-touch w-full rounded-lg border border-input bg-card px-3 text-start text-base text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive';
+export const fieldClass = `${baseField} text-start`;
 
 export interface Enrolment {
   readonly totpURI: string;

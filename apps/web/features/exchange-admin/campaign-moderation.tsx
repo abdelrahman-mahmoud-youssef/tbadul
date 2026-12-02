@@ -3,8 +3,9 @@ import { getTranslations } from 'next-intl/server';
 import { Button } from '@/components/ui/button';
 import { formatMoney } from '@/lib/money';
 import { suspendCampaign, unsuspendCampaign } from './admin-actions';
-import { adminRead, fieldClass, TwoFactorRequired } from './admin-read';
+import { adminRead, TwoFactorRequired } from './admin-read';
 import { AdminNotice } from './user-admin';
+import { fieldClass } from '@/lib/field-class';
 
 const moderated = ['active', 'paused', 'suspended'] as const;
 

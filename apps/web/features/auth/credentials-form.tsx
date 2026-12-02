@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useId, useState, useTransition, type SubmitEvent } from 'react';
 import { Button } from '@/components/ui/button';
+import { fieldClass } from '@/lib/field-class';
 
 export type CredentialsMode = 'sign-in' | 'sign-up';
 
@@ -49,9 +50,6 @@ const text = (fields: FormData, name: string): string => {
   const value = fields.get(name);
   return typeof value === 'string' ? value : '';
 };
-
-const fieldClass =
-  'min-h-touch w-full rounded-lg border border-input bg-card px-3 text-base text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive';
 
 export function CredentialsForm({ mode, copy, destination }: CredentialsFormProps) {
   const router = useRouter();

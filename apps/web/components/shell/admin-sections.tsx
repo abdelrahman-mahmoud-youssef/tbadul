@@ -1,17 +1,25 @@
+import type { MeResponse } from '@engagement-exchange/contracts';
 import { getTranslations } from 'next-intl/server';
 import { LocaleLink } from '@/i18n/locale-link';
 import type { AppPath } from '@/i18n/paths';
 import { currentSession } from '@/lib/session';
 
-export type AdminSection = 'overview' | 'users' | 'campaigns' | 'ops';
+export type AdminSection = 'overview' | 'users' | 'campaigns' | 'payouts' | 'ops';
 
-const sections: readonly (readonly [AdminSection | 'security', AppPath, boolean])[] = [
-  ['overview', '/admin', false],
-  ['security', '/security', false],
-  ['users', '/admin/users', true],
-  ['campaigns', '/admin/campaigns', true],
-  ['ops', '/admin/ops', true],
+type Needs = 'nothing' | 'exchange' | 'withdrawals';
+
+const sections: readonly (readonly [AdminSection | 'security', AppPath, Needs])[] = [
+  ['overview', '/admin', 'nothing'],
+  ['security', '/security', 'nothing'],
+  ['users', '/admin/users', 'exchange'],
+  ['campaigns', '/admin/campaigns', 'exchange'],
+  ['payouts', '/admin/payouts', 'withdrawals'],
+  ['ops', '/admin/ops', 'exchange'],
 ];
+
+const shown = (needs: Needs, session: MeResponse | null): boolean =>
+  needs === 'nothing' ||
+  (session?.exchange === true && (needs === 'exchange' || session.features.withdrawals));
 
 export async function AdminSections({ current }: { readonly current: AdminSection }) {
   const [t, session] = await Promise.all([getTranslations('adminNav'), currentSession()]);
@@ -19,7 +27,7 @@ export async function AdminSections({ current }: { readonly current: AdminSectio
     <nav aria-label={t('label')}>
       <ul className="flex flex-wrap gap-2">
         {sections
-          .filter(([, , exchange]) => !exchange || session?.exchange === true)
+          .filter(([, , needs]) => shown(needs, session))
           .map(([key, path]) => (
             <li key={key}>
               <LocaleLink

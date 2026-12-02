@@ -177,3 +177,46 @@ test('gives the last slot to exactly one of two performers racing for it', async
     await expect(loser.page.getByText(messages.errors.target_full)).toBeVisible();
   }
 });
+
+test('waits a day on a new payout account, then an admin settles the withdrawal', async ({
+  browser,
+}) => {
+  const member = await advertiser(browser, '50000');
+  const destination = `010${String(Date.now()).slice(-8)}`;
+  const { page } = member;
+  const withdraw = async () => {
+    await page.goto('/wallet');
+    await page.getByLabel(messages.withdrawals.amountLabel).fill('200');
+    await page
+      .getByLabel(messages.withdrawals.channelLabel)
+      .selectOption(messages.exchange.payoutChannels.vodafone_cash);
+    await page.getByLabel(messages.withdrawals.destinationLabel).fill(destination);
+    await page.getByRole('button', { name: messages.withdrawals.submit }).click();
+  };
+
+  await withdraw();
+  await expect(page.getByText(messages.errors.destination_not_ready)).toBeVisible();
+  await control('/clock/advance', { ms: day });
+  await withdraw();
+  await expect(page.getByText(messages.withdrawals.requested)).toBeVisible();
+  await expect(page.getByText(`•••• ${destination.slice(-3)}`)).toBeVisible();
+  expect(await availableMinor(member)).toBe('30000');
+
+  const adminContext = await browser.newContext({ locale: 'ar' });
+  const admin = await adminContext.newPage();
+  await signInAs(admin.request, 'secure-admin');
+  await admin.goto('/admin/payouts');
+  await admin
+    .getByRole('listitem')
+    .filter({ hasText: `•••• ${destination.slice(-3)}` })
+    .getByRole('link', { name: messages.adminPayouts.openRequest })
+    .click();
+  await expect(admin.getByText(destination, { exact: true })).toBeVisible();
+  await admin.getByLabel(messages.adminPayouts.referenceLabel).fill('VF-2026-1');
+  await admin.getByRole('button', { name: messages.adminPayouts.settle }).click();
+  await expect(admin.getByText(messages.adminPayouts.done.settled)).toBeVisible();
+
+  await page.goto('/wallet');
+  await expect(page.getByText(messages.exchange.payoutStates.settled)).toBeVisible();
+  expect(await tick()).toBe(true);
+});

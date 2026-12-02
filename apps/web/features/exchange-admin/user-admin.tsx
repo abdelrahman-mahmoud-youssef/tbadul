@@ -11,7 +11,8 @@ import { ApiRequestError } from '@/lib/api-error';
 import { formatDateTime } from '@/lib/format';
 import { formatMoney } from '@/lib/money';
 import { adjustWallet, findUser, freezeUser, unfreezeUser } from './admin-actions';
-import { adminRead, fieldClass, TwoFactorRequired, type AdminRead } from './admin-read';
+import { adminRead, TwoFactorRequired, type AdminRead } from './admin-read';
+import { fieldClass } from '@/lib/field-class';
 
 interface Feedback {
   readonly done: string | undefined;

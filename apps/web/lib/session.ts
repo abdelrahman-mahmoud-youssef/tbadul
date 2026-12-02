@@ -18,3 +18,9 @@ export const exchangeSession = async (): Promise<MeResponse> => {
   if (session?.exchange !== true) notFound();
   return session;
 };
+
+export const withdrawalSession = async (): Promise<MeResponse> => {
+  const session = await exchangeSession();
+  if (!session.features.withdrawals) notFound();
+  return session;
+};

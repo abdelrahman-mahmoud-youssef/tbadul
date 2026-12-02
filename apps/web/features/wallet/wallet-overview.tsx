@@ -4,13 +4,21 @@ import { formatDateTime } from '@/lib/format';
 import { formatMinor, formatMoney } from '@/lib/money';
 import { serverRequest } from '@/lib/server-api';
 
-const entryKinds = ['adjust', 'fund', 'release', 'cancel_refund', 'sweep'] as const;
+const entryKinds = [
+  'adjust',
+  'fund',
+  'release',
+  'cancel_refund',
+  'sweep',
+  'payout_request',
+  'payout_fail',
+] as const;
 
 type EntryKind = (typeof entryKinds)[number];
 
 const isEntryKind = (kind: string): kind is EntryKind => entryKinds.some((known) => known === kind);
 
-export async function WalletOverview() {
+export async function WalletOverview({ withdrawals }: { readonly withdrawals: boolean }) {
   const [t, vocabulary, { wallet }, statement] = await Promise.all([
     getTranslations('wallet'),
     getTranslations('exchange'),
@@ -74,10 +82,12 @@ export async function WalletOverview() {
           <h2 className="font-bold">{t('topUpTitle')}</h2>
           <p className="text-muted-foreground">{t('topUpBody')}</p>
         </section>
-        <section className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-5">
-          <h2 className="font-bold">{t('payoutTitle')}</h2>
-          <p className="text-muted-foreground">{t('payoutBody')}</p>
-        </section>
+        {!withdrawals && (
+          <section className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-5">
+            <h2 className="font-bold">{t('payoutTitle')}</h2>
+            <p className="text-muted-foreground">{t('payoutBody')}</p>
+          </section>
+        )}
       </div>
     </div>
   );

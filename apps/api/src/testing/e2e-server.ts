@@ -21,7 +21,7 @@ const world = createWorld(Date.now());
 const created = await createApp(
   worldEnv(
     { databaseUrl: database.connectionString, webOrigin: settings.E2E_WEB_ORIGIN },
-    { EXCHANGE_ENABLED: 'true' },
+    { EXCHANGE_ENABLED: 'true', WITHDRAWALS_ENABLED: 'true' },
   ),
   { parts: { sources: sourcesOf(world), clock: world.clock } },
 );
