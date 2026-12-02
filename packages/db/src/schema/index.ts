@@ -4,6 +4,7 @@ export * from './campaigns.ts';
 export * from './exchange.ts';
 export * from './ledger.ts';
 export * from './linked-accounts.ts';
+export * from './notifications.ts';
 export * from './payments.ts';
 export * from './platform.ts';
 export * from './platform-accounts.ts';

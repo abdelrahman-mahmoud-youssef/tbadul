@@ -180,6 +180,7 @@ describe.skipIf(databaseUrl === null)('database schema', () => {
         'ledger_entries',
         'ledger_postings',
         'linked_accounts',
+        'notifications',
         'payment_intents',
         'payout_destinations',
         'payouts',
