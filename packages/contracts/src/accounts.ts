@@ -2,6 +2,21 @@ import { z } from 'zod';
 import { claim } from './claims.ts';
 import { isoTime, platform, userRole } from './vocabulary.ts';
 
+const off = z.boolean().default(false);
+
+export const features = z.object({
+  withdrawals: off,
+  notifications: off,
+  feedFilters: off,
+  campaignAnalytics: off,
+  settings: off,
+  landing: off,
+});
+export type Features = z.infer<typeof features>;
+
+export const featuresResponse = z.object({ features });
+export type FeaturesResponse = z.infer<typeof featuresResponse>;
+
 export const meResponse = z.object({
   user: z.object({
     id: z.uuid(),
@@ -11,9 +26,7 @@ export const meResponse = z.object({
     twoFactor: z.boolean(),
   }),
   exchange: z.boolean(),
-  features: z
-    .object({ withdrawals: z.boolean(), notifications: z.boolean() })
-    .default({ withdrawals: false, notifications: false }),
+  features: features.default(features.parse({})),
 });
 export type MeResponse = z.infer<typeof meResponse>;
 

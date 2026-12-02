@@ -137,3 +137,25 @@ export type RejectHoldRequest = z.infer<typeof rejectHoldRequest>;
 
 export const holdResponse = z.object({ hold: holdSummary });
 export type HoldResponse = z.infer<typeof holdResponse>;
+
+export const analyticsDay = z.object({
+  day: z.iso.date(),
+  delivered: z.number().int().nonnegative(),
+  released: z.number().int().nonnegative(),
+  reversed: z.number().int().nonnegative(),
+});
+export type AnalyticsDay = z.infer<typeof analyticsDay>;
+
+export const campaignAnalytics = z.object({
+  delivered: z.number().int().nonnegative(),
+  holding: z.number().int().nonnegative(),
+  released: z.number().int().nonnegative(),
+  reversed: z.number().int().nonnegative(),
+  spent: moneyJson,
+  refunded: moneyJson,
+  days: z.array(analyticsDay),
+});
+export type CampaignAnalytics = z.infer<typeof campaignAnalytics>;
+
+export const campaignAnalyticsResponse = z.object({ analytics: campaignAnalytics });
+export type CampaignAnalyticsResponse = z.infer<typeof campaignAnalyticsResponse>;

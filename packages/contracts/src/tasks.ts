@@ -11,9 +11,13 @@ import {
   verifyOutcome,
 } from './vocabulary.ts';
 
+export const taskSort = z.enum(['fair', 'reward']);
+export type TaskSort = z.infer<typeof taskSort>;
+
 export const taskListQuery = cursorPage.extend({
   kind: targetKind.optional(),
   platform: platform.optional(),
+  sort: taskSort.optional(),
 });
 export type TaskListQuery = z.infer<typeof taskListQuery>;
 

@@ -62,6 +62,10 @@ export interface Api {
 export interface Features {
   readonly withdrawals: boolean;
   readonly notifications: boolean;
+  readonly feedFilters: boolean;
+  readonly campaignAnalytics: boolean;
+  readonly settings: boolean;
+  readonly landing: boolean;
 }
 
 export interface ApiParts {
@@ -221,6 +225,10 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
     features: {
       withdrawals: exchange !== undefined && env.WITHDRAWALS_ENABLED,
       notifications: exchange !== undefined && env.NOTIFICATIONS_ENABLED,
+      feedFilters: exchange !== undefined && env.FEED_FILTERS_ENABLED,
+      campaignAnalytics: exchange !== undefined && env.CAMPAIGN_ANALYTICS_ENABLED,
+      settings: env.SETTINGS_ENABLED,
+      landing: env.LANDING_SECTIONS_ENABLED,
     },
     budgets,
     spend,

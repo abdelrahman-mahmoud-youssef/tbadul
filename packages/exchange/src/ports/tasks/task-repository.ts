@@ -18,6 +18,7 @@ export interface FeedFilter {
   readonly userId: string;
   readonly kind?: TargetKind;
   readonly platform?: Platform;
+  readonly sort?: 'fair' | 'reward';
   readonly limit: number;
   readonly now: number;
 }

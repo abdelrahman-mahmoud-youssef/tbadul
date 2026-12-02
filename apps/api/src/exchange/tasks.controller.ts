@@ -32,6 +32,8 @@ import {
 import { Caller, type Principal } from '../auth/session.ts';
 import { ApiError, iso } from '../http/errors.ts';
 import { RateLimited } from '../http/rate-limit.ts';
+import type { Api } from '../core/compose.ts';
+import { API } from '../core/tokens.ts';
 import { EXCHANGE } from './exchange.token.ts';
 import { taskFailure } from './failures.ts';
 import { nextCursor, presentReservation, presentTask } from './present.ts';
@@ -39,9 +41,11 @@ import { nextCursor, presentReservation, presentTask } from './present.ts';
 @Controller()
 export class TasksController {
   private readonly exchange: Exchange;
+  private readonly feedFilters: boolean;
 
-  constructor(@Inject(EXCHANGE) exchange: Exchange) {
+  constructor(@Inject(EXCHANGE) exchange: Exchange, @Inject(API) api: Api) {
     this.exchange = exchange;
+    this.feedFilters = api.features.feedFilters;
   }
 
   private async view(id: string, caller: Principal): Promise<ReservationView> {
@@ -61,6 +65,7 @@ export class TasksController {
       limit: query.limit,
       ...(query.kind !== undefined && { kind: query.kind }),
       ...(query.platform !== undefined && { platform: query.platform }),
+      ...(this.feedFilters && query.sort !== undefined && { sort: query.sort }),
     });
     return { items: tasks.map(presentTask) };
   }

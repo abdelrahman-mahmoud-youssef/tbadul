@@ -1129,6 +1129,32 @@ describe.skipIf(databaseUrl === null)(
       await expect(exchange.notifications.unread(userId)).resolves.toBe(0);
     });
 
+    it('sums what a campaign delivered, released, reversed, spent and refunded', async () => {
+      const { advertiserId, campaignId, targetId } = await fundedCampaign(3);
+      const kept = await performer();
+      const lost = await performer();
+      await held(kept, targetId);
+      await held(lost, targetId);
+      answers.set(lost.handle, unfollowed);
+      clock.advance(7 * day);
+      await tick();
+      await tick();
+      await exchange.campaigns.cancel(campaignId, advertiserId);
+
+      const analytics = await exchange.campaigns.analytics(campaignId, 30);
+
+      expect(analytics).toMatchObject({
+        delivered: 2,
+        holding: 0,
+        released: 1,
+        reversed: 1,
+        spentMinor: 600n,
+        refundedMinor: 1_200n,
+      });
+      expect(analytics.days.reduce((sum, item) => sum + item.delivered, 0)).toBe(2);
+      expect(analytics.days.reduce((sum, item) => sum + item.released, 0)).toBe(1);
+    });
+
     it('reports each invariant that a corrupted ledger or schedule breaks', async () => {
       const { targetId } = await fundedCampaign(3);
       const p = await performer();

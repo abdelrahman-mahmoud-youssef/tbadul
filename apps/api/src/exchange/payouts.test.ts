@@ -51,7 +51,7 @@ describe.skipIf(databaseUrl === null)('withdrawals', () => {
     const bare = await call(test.app, 'POST', '/api/wallet/payouts', { cookie: member.cookie });
     const full = await withdraw(member);
 
-    expect(me.features).toEqual({ withdrawals: false, notifications: false });
+    expect(me.features).toMatchObject({ withdrawals: false, notifications: false });
     expect(parsed(payoutPage, list)).toEqual({ items: [] });
     expect(errorOf(bare).code).toBe('payouts_unavailable');
     expect(errorOf(full).code).toBe('payouts_unavailable');

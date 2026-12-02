@@ -162,7 +162,7 @@ export const drizzleTaskReader = (db: Executor): TaskReader => {
       .where(and(eq(linkedAccounts.userId, userId), eq(linkedAccounts.status, 'active')));
 
   return {
-    feed: async ({ userId, kind, platform, limit, now }) => {
+    feed: async ({ userId, kind, platform, sort, limit, now }) => {
       const day = Math.floor(now / 86_400_000);
       const rows = await targets()
         .where(
@@ -197,6 +197,7 @@ export const drizzleTaskReader = (db: Executor): TaskReader => {
           ),
         )
         .orderBy(
+          ...(sort === 'reward' ? [desc(campaignTargets.rewardMinor)] : []),
           sql`${campaignTargets.slotsTaken}::float8 / ${campaignTargets.slotsTotal}`,
           sql`md5(${userId}::text || ${campaignTargets.id}::text || ${String(day)})`,
         )

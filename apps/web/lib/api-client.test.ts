@@ -20,7 +20,14 @@ const me = {
     twoFactor: false,
   },
   exchange: false,
-  features: { withdrawals: false, notifications: false },
+  features: {
+    withdrawals: false,
+    notifications: false,
+    feedFilters: false,
+    campaignAnalytics: false,
+    settings: false,
+    landing: false,
+  },
 };
 
 describe('apiRequest', () => {

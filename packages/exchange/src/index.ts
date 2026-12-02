@@ -98,7 +98,11 @@ export type {
   InvariantRun,
 } from './ports/reconciliation/invariant-store.ts';
 export type { InvariantRunView, OpsSummary } from './adapters/ops/drizzle-ops-reader.ts';
-export type { TargetProgress } from './adapters/campaigns/drizzle-campaign-insights.ts';
+export type {
+  AnalyticsDay,
+  CampaignAnalytics,
+  TargetProgress,
+} from './adapters/campaigns/drizzle-campaign-insights.ts';
 export type { StatementLine, WalletSummary } from './adapters/wallet/drizzle-wallet-reader.ts';
 export type { ResolveError, TargetRequest } from './application/campaigns/resolve-targets.ts';
 export {

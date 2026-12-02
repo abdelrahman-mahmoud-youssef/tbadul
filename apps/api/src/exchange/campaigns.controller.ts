@@ -1,4 +1,5 @@
 import {
+  campaignAnalyticsResponse,
   campaignIdParam,
   campaignListQuery,
   campaignPage,
@@ -10,6 +11,7 @@ import {
   holdPage,
   pricingResponse,
   type CampaignListQuery,
+  type CampaignAnalyticsResponse,
   type CampaignPage,
   type CampaignRequest,
   type CampaignResponse,
@@ -34,6 +36,9 @@ import {
   SerializeOptions,
 } from '@nestjs/common';
 import { Caller, type Principal } from '../auth/session.ts';
+import type { Api } from '../core/compose.ts';
+import { API } from '../core/tokens.ts';
+import { ApiError } from '../http/errors.ts';
 import { RateLimited } from '../http/rate-limit.ts';
 import { campaignFailure } from './failures.ts';
 import { EXCHANGE } from './exchange.token.ts';
@@ -61,8 +66,11 @@ const specOf = (body: CampaignRequest) => ({
 export class CampaignsController {
   private readonly exchange: Exchange;
 
-  constructor(@Inject(EXCHANGE) exchange: Exchange) {
+  private readonly analyticsEnabled: boolean;
+
+  constructor(@Inject(EXCHANGE) exchange: Exchange, @Inject(API) api: Api) {
     this.exchange = exchange;
+    this.analyticsEnabled = api.features.campaignAnalytics;
   }
 
   private present(campaign: Campaign) {
@@ -130,6 +138,28 @@ export class CampaignsController {
     @Param('id', { schema: campaignIdParam }) id: string,
   ): Promise<CampaignResponse> {
     return { campaign: await this.present(await this.owned(id, caller)) };
+  }
+
+  @Get(':id/analytics')
+  @SerializeOptions({ schema: campaignAnalyticsResponse })
+  async analytics(
+    @Caller() caller: Principal,
+    @Param('id', { schema: campaignIdParam }) id: string,
+  ): Promise<CampaignAnalyticsResponse> {
+    if (!this.analyticsEnabled) throw new ApiError({ code: 'not_found' });
+    await this.owned(id, caller);
+    const { spentMinor, refundedMinor, days, ...counts } = await this.exchange.campaigns.analytics(
+      id,
+      30,
+    );
+    return {
+      analytics: {
+        ...counts,
+        days: [...days],
+        spent: money(spentMinor),
+        refunded: money(refundedMinor),
+      },
+    };
   }
 
   @Patch(':id')
