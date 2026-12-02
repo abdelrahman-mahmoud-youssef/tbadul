@@ -181,6 +181,7 @@ describe.skipIf(databaseUrl === null)('database schema', () => {
         'ledger_postings',
         'linked_accounts',
         'payment_intents',
+        'payout_destinations',
         'payouts',
         'platform_accounts',
         'reservations',

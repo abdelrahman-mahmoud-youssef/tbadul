@@ -10,6 +10,7 @@ import {
   campaignTargets,
   holds,
   linkedAccounts,
+  payoutDestinations,
   payouts,
   platformAccounts,
   reservations,
@@ -314,27 +315,60 @@ describe.skipIf(databaseUrl === null)('the exchange tables', () => {
     expect(revived.message).toContain('cannot change state from cancelled to active');
   });
 
-  it('refuses a payout leaving a settled state', async () => {
-    const owner = await user();
-    const row = single(
+  const payoutOf = async (state: 'requested' | 'settled', userId?: string) => {
+    const ownerId = userId ?? (await user()).id;
+    const destination = single(
       await db
-        .insert(payouts)
+        .insert(payoutDestinations)
         .values({
-          userId: owner.id,
-          amountMinor: 100n,
-          currency: 'EGP',
-          state: 'settled',
-          provider: 'manual',
-          clientReference: randomUUID(),
+          userId: ownerId,
+          channel: 'vodafone_cash',
+          destination: randomUUID(),
+          createdAt: new Date(),
         })
         .returning(),
     );
+    return db
+      .insert(payouts)
+      .values({
+        userId: ownerId,
+        amountMinor: 100n,
+        currency: 'EGP',
+        state,
+        provider: 'manual',
+        clientReference: randomUUID(),
+        channel: 'vodafone_cash',
+        destinationId: destination.id,
+        firstWithdrawal: true,
+        ...(state === 'settled' && { decidedAt: new Date(), providerRef: 'ref' }),
+      })
+      .returning();
+  };
+
+  it('refuses a payout leaving a settled state', async () => {
+    const row = single(await payoutOf('settled'));
 
     const refused = await failure(
-      db.update(payouts).set({ state: 'failed' }).where(eq(payouts.id, row.id)),
+      db
+        .update(payouts)
+        .set({ state: 'failed', failureReason: 'late' })
+        .where(eq(payouts.id, row.id)),
     );
 
     expect(refused.message).toContain('cannot change state from settled to failed');
+  });
+
+  it('keeps one open payout per user and records every decision', async () => {
+    const owner = await user();
+    const open = single(await payoutOf('requested', owner.id));
+
+    const second = await failure(payoutOf('requested', owner.id));
+    const unrecorded = await failure(
+      db.update(payouts).set({ state: 'settled' }).where(eq(payouts.id, open.id)),
+    );
+
+    expect(second.message).toContain('payouts_one_open_per_user');
+    expect(unrecorded.message).toContain('payouts_decision_recorded');
   });
 
   it('refuses a second active withdrawal freeze but allows one after a lift', async () => {
