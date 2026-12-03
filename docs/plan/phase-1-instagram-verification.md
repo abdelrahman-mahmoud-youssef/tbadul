@@ -77,6 +77,15 @@ Pricing: "$0.60 per 1,000 requests at volume, $1 per 1,000 on the popular plan",
 
 Not documented in the spec (silent, re-checked verbatim): the response for a private performer's following list, and whether Instagram or HikerAPI signals a hidden list distinctly from an empty one; the only empty-list evidence is the empty `users` array in the example. The `force` parameter of `/gql/user/following/chunk` ("Skip account privacy check") shows that HikerAPI checks privacy on at least that endpoint, which suggests but does not prove an error for private accounts on `/g2`: an inference, UNCONFIRMED. No per-call cost line exists for `/g2` or `/v2` following (silent), while `/gql/user/following/chunk` is documented as "2 requests per call". Page size per `/g2` call. Whether one logical page can bill more than one request. Third-party reviews report follower-list pages billing one unit per call; those are anecdotal (https://www.capterra.com/p/10039767/HikerAPI/) and stay UNCONFIRMED.
 
+Re-read 2026-12-04 (spec 1.8.4, read in full), answering the gaps before building:
+
+- **One-request follow lookup.** No friendship or relationship endpoint exists. `GET /g2/user/following/search` (`user_id`, `query` required, `page_id`, `force`) "Returns one page of following users whose username or full name matches `query`" and "Replaces the older `/v1/user/search/following`", whose description warns "Instagram can return nothing for such a username even when the user follows that account." Neither is documented as an exact match. CONFIRMED. Consequence: a search hit whose `pk` equals the target's numeric id proves a follow in one request; a miss proves nothing and falls back to paging `/g2/user/following`.
+- **Order, page size and cost of `/g2/user/following`.** Not stated. Only the deprecated routes state costs (`/gql/user/following/chunk` "2 requests per call"). NEEDS MEASURING.
+- **Profile.** `GET /v1/user/by/username` and `/v1/user/by/id` return the typed `User` (`pk` required, `is_private`, `media_count`, `follower_count`, `following_count`, `biography`); the `/v2` routes are untyped. No latest-post time is on `User`; `GET /g2/user/medias` is the recommended media route and is untyped, so whether its items carry `taken_at` is NEEDS MEASURING. CONFIRMED for the schema.
+- **Errors.** Every operation documents only `404` "Not found" (no body schema) and `422` (`detail` array of `loc`, `msg`, `type`). 429 is mentioned only as refunded. Private-account and rate-limit bodies are not documented. CONFIRMED that they are undocumented.
+- **`safe_int`.** On `/v2/user/following` and `/v2/user/by/*`, not on `/g2/*` or `/v1/*`. Instagram user ids are far below 2^53 in practice, but the adapter still refuses a numeric `pk` that is not a safe integer and treats it as a missing id. CONFIRMED for the parameter.
+- **Balance.** `GET /sys/balance` is free and returns `requests` left and `rate` (requests per second). CONFIRMED.
+
 ### 4.2 EnsembleData (Instagram)
 
 The Instagram section of the EnsembleData docs lists these endpoints: User Posts, User Basic Stats, User Info, User Detailed Info, User Follower Count, User Reels, Post Info and Comments, Post Comments, Music Posts, Search. There is no following list and no likers list. The `/instagram/user/followers` path is a follower count (`{"data": {"count": ...}}`), not a list. CONFIRMED, https://ensembledata.com/apis/docs.
@@ -195,6 +204,14 @@ Budget: 100 HikerAPI requests (fact 16) and 50 EnsembleData units per day (fact 
 | 22  | ScrapeCreators has no following endpoint; 100 free credits                                                                                                                                                                                                                                   | UNCONFIRMED, search excerpts only                                                                                                                                                                                                                                                                             |
 | 23  | Apify following actors need no login and support public profiles only; one priced from $1.50 per 1,000 results                                                                                                                                                                               | PARTIALLY CONFIRMED, https://apify.com/instaprism/instagram-following-scraper                                                                                                                                                                                                                                 |
 
+| 24 | `/g2/user/following/search` searches a user's following by `query`; not documented as exact; the v1 search can miss a real follow | CONFIRMED, https://api.hikerapi.com/openapi.json, read 2026-12-04 |
+| 25 | No friendship-status endpoint answers "A follows B" in one request | CONFIRMED (absent from the full spec), same URL |
+| 26 | Order, page size and per-call cost of `/g2/user/following` | NOT STATED; NEEDS MEASURING |
+| 27 | Private-account, hidden-list and 429 response bodies | NOT DOCUMENTED; NEEDS MEASURING; the adapter answers `source_error` for each |
+| 28 | `/v1/user/by/username` returns typed `User` with `pk`, `is_private`, `media_count`, `follower_count`, `following_count` | CONFIRMED, same URL |
+| 29 | Latest post time from `/g2/user/medias` items (`taken_at`) | UNVERIFIED, untyped route; eligibility answers `inconclusive` when absent |
+| 30 | `GET /sys/balance` is free and reports requests left and the per-second rate | CONFIRMED, same URL |
+
 ## 9. Risks
 
 1. Terms of service. Instagram's terms restrict automated collection (fact 18). The provider fetches Instagram on the team's behalf, so the exposure is contractual and sits with the team as the buyer of scraped data. Mitigation: the review in decision 7 before production use, and a design that stores only what a check needs (ids, outcomes, counts), not profile content.
@@ -229,3 +246,9 @@ All read on 2026-11-28 unless marked.
 - Instagram terms (live page empty to the fetcher): https://help.instagram.com/581066165581870
 - Open Terms Archive memo on Instagram's terms: https://opentermsarchive.org/en/memos/instagram-blocks-data-retrieval-and-clarifies-what-information-it-retrieves/
 - Repository: `docs/plan/phase-1-tiktok-verification.md`, `packages/verification/src`, `packages/db/src/schema`, `.claude/skills/research-and-verification/SKILL.md`
+
+## 12. Build status
+
+- Key name: `HIKERAPI_ACCESS_KEY` (sent as the `x-access-key` header). No live call has been made; request count used so far: 0.
+- Instagram tasks are follow tasks only. There are no Instagram like tasks: likers lists are capped (fact 10) and no source returns a user's liked posts (section 3.3), so a like can be neither proven absent nor read from the performer's side.
+- Built: see `phase-2-core-platform.md` section 15.1.
