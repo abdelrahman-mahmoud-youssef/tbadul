@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const isoTime = z.iso.datetime();
 
-export const platform = z.enum(['tiktok']);
+export const platform = z.enum(['tiktok', 'instagram']);
 export type Platform = z.infer<typeof platform>;
 
 export const claimState = z.enum([
@@ -107,7 +107,7 @@ export type StrikeReason = z.infer<typeof strikeReason>;
 export const costUnit = z.enum(['request', 'units', 'usd']);
 export type CostUnit = z.infer<typeof costUnit>;
 
-export const sourceName = z.enum(['scraper', 'lamatok', 'ensemble', 'scraptik', 'tokapi']);
+export const sourceName = z.enum(['scraper', 'lamatok', 'ensemble', 'scraptik', 'tokapi', 'hiker']);
 export type SourceName = z.infer<typeof sourceName>;
 
 export const poolAddition = z.enum(['added', 'present', 'inactive']);

@@ -1,14 +1,21 @@
-import { platform, type Platform } from '@engagement-exchange/contracts';
+import { platform, type Features, type Platform } from '@engagement-exchange/contracts';
 
-export const livePlatforms: readonly Platform[] = platform.options;
+const allUpcoming = ['instagram', 'youtube', 'x'] as const;
 
-export const upcomingPlatforms = ['instagram', 'youtube', 'x'] as const;
-
-export type UpcomingPlatform = (typeof upcomingPlatforms)[number];
+export type UpcomingPlatform = (typeof allUpcoming)[number];
 
 export type PlatformId = Platform | UpcomingPlatform;
 
-export const platformFrom = (value: string | string[] | undefined): Platform => {
+export const livePlatformsFor = (features: Features | undefined): readonly Platform[] =>
+  platform.options.filter((id) => id !== 'instagram' || features?.instagram === true);
+
+export const upcomingPlatformsFor = (live: readonly Platform[]): readonly UpcomingPlatform[] =>
+  allUpcoming.filter((id) => !live.some((known) => known === id));
+
+export const platformFrom = (
+  value: string | string[] | undefined,
+  live: readonly Platform[],
+): Platform => {
   const parsed = platform.safeParse(value);
-  return parsed.success ? parsed.data : (livePlatforms[0] ?? 'tiktok');
+  return parsed.success && live.includes(parsed.data) ? parsed.data : 'tiktok';
 };

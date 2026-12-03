@@ -11,6 +11,7 @@ export const features = z.object({
   campaignAnalytics: off,
   settings: off,
   landing: off,
+  instagram: off,
 });
 export type Features = z.infer<typeof features>;
 

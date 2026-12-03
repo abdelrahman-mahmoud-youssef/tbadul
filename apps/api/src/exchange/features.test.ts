@@ -2,6 +2,7 @@ import {
   campaignAnalyticsResponse,
   campaignResponse,
   claimResponse,
+  errorEnvelope,
   featuresResponse,
   taskPage,
 } from '@engagement-exchange/contracts';
@@ -101,5 +102,31 @@ describe.skipIf(databaseUrl === null)('screens behind their own switches', () =>
       spent: { amountMinor: '0' },
     });
     expect(foreign.status).toBe(404);
+  });
+
+  it('refuses Instagram until its switch and key are set', async () => {
+    test = await startApi({ EXCHANGE_ENABLED: 'true' });
+    const member = await signUp(test.app);
+
+    const claim = await call(test.app, 'POST', '/api/claims', {
+      cookie: member.cookie,
+      body: { platform: 'instagram', account: 'someone' },
+    });
+    const campaign = await call(test.app, 'POST', '/api/campaigns', {
+      cookie: member.cookie,
+      body: {
+        platform: 'instagram',
+        title: 'Follow',
+        targets: [{ kind: 'follow', account: 'brand', slots: 1, rewardMinor: '500' }],
+      },
+    });
+
+    expect([claim.status, campaign.status]).toEqual([400, 400]);
+    expect(errorEnvelope.parse(claim.body).error.code).toBe('platform_unavailable');
+    await test.close();
+
+    test = await startApi({ INSTAGRAM_ENABLED: 'true', HIKERAPI_ACCESS_KEY: 'test-key' });
+    const features = parsed(featuresResponse, await call(test.app, 'GET', '/api/features'));
+    expect(features.features.instagram).toBe(true);
   });
 });

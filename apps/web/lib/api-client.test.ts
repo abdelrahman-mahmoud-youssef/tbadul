@@ -27,6 +27,7 @@ const me = {
     campaignAnalytics: false,
     settings: false,
     landing: false,
+    instagram: false,
   },
 };
 

@@ -103,7 +103,8 @@
       "accountHint": "مثل @username أو https://www.tiktok.com/@username"
     },
     "instagram": {
-      "name": "إنستغرام"
+      "name": "إنستغرام",
+      "accountHint": "مثل @username أو https://www.instagram.com/username"
     },
     "youtube": {
       "name": "يوتيوب"
@@ -480,6 +481,7 @@
     "hold_not_rejectable": "لا يمكن رفض هذه المكافأة في حالتها الحالية.",
     "withdrawals_frozen": "السحب متوقف مؤقتًا لحسابك. تواصل مع الدعم.",
     "payouts_unavailable": "السحب غير متاح الآن. أعد المحاولة لاحقًا.",
+    "platform_unavailable": "هذه المنصة غير متاحة بعد.",
     "payout_below_minimum": "المبلغ أقل من الحد الأدنى للسحب.",
     "payout_open": "لديك طلب سحب قيد المراجعة بالفعل.",
     "destination_not_ready": "هذا الحساب أُضيف للتو، وسيصبح صالحًا للسحب بعد انتهاء فترة الانتظار. أعد الطلب حينها.",

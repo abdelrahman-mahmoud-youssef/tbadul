@@ -22,7 +22,7 @@ import {
   SerializeOptions,
 } from '@nestjs/common';
 import { Caller, type Principal } from '../auth/session.ts';
-import type { Api } from '../core/compose.ts';
+import { requirePlatform, type Api } from '../core/compose.ts';
 import { API } from '../core/tokens.ts';
 import { ApiError, claimFailure, iso } from '../http/errors.ts';
 import { RateLimited } from '../http/rate-limit.ts';
@@ -32,8 +32,11 @@ import { presentClaim, presentPlatformAccounts } from './present.ts';
 export class ClaimsController {
   private readonly social: SocialAccounts;
 
+  private readonly features: Api['features'];
+
   constructor(@Inject(API) api: Api) {
     this.social = api.socialAccounts;
+    this.features = api.features;
   }
 
   @Get('linked-accounts')
@@ -50,6 +53,7 @@ export class ClaimsController {
     @Caller() caller: Principal,
     @Body({ schema: startClaimRequest }) body: StartClaimRequest,
   ): Promise<ClaimResponse> {
+    requirePlatform(this.features, body.platform);
     const started = await this.social.startAccountClaim({ userId: caller.userId, ...body });
     if (!started.ok) throw claimFailure(started.error);
     const claim = started.value;

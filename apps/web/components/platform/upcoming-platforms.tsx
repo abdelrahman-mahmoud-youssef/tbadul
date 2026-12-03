@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { upcomingPlatforms } from '@/lib/platforms';
+import { livePlatformsFor, upcomingPlatformsFor } from '@/lib/platforms';
 import { PlatformIcon } from './platform-icon';
 
 interface UpcomingPlatformsProps {
@@ -18,7 +18,7 @@ export async function UpcomingPlatforms({ title, body }: UpcomingPlatformsProps)
         {body === undefined ? null : <p className="text-muted-foreground">{body}</p>}
       </div>
       <ul className="grid gap-3 md:grid-cols-3">
-        {upcomingPlatforms.map((id) => (
+        {upcomingPlatformsFor(livePlatformsFor(undefined)).map((id) => (
           <li
             key={id}
             className="flex items-center gap-3 rounded-2xl border border-dashed border-input bg-card p-4"

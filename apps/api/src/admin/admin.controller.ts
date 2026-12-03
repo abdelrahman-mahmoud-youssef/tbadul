@@ -32,7 +32,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AdminGuard } from '../auth/session.ts';
-import type { Api } from '../core/compose.ts';
+import { requirePlatform, type Api } from '../core/compose.ts';
 import { API } from '../core/tokens.ts';
 import { ApiError } from '../http/errors.ts';
 
@@ -62,10 +62,12 @@ const additionFailure = (error: AddVerificationAccountError): ApiError => {
 export class AdminController {
   private readonly accounts: VerificationAccounts;
   private readonly fallbacks: FallbackCounter;
+  private readonly features: Api['features'];
 
   constructor(@Inject(API) api: Api) {
     this.accounts = api.verificationAccounts;
     this.fallbacks = api.fallbacks;
+    this.features = api.features;
   }
 
   @Get('pool')
@@ -88,6 +90,7 @@ export class AdminController {
   async add(
     @Body({ schema: addPoolAccountRequest }) body: AddPoolAccountRequest,
   ): Promise<AddPoolAccountResponse> {
+    requirePlatform(this.features, body.platform);
     const added = await this.accounts.addVerificationAccount(body);
     if (!added.ok) throw additionFailure(added.error);
     const { account, status } = added.value;

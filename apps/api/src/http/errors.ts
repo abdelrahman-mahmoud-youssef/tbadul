@@ -50,6 +50,7 @@ const statusOf: Readonly<Record<ErrorCode, number>> = {
   hold_not_rejectable: 409,
   withdrawals_frozen: 403,
   payouts_unavailable: 503,
+  platform_unavailable: 400,
   payout_below_minimum: 422,
   payout_open: 409,
   destination_not_ready: 409,

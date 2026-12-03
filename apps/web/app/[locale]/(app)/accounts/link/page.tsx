@@ -4,27 +4,30 @@ import { LinkSteps } from '@/features/accounts/link-steps';
 import { LinkStartForm } from '@/features/accounts/link-start-form';
 import { PlatformPicker } from '@/features/accounts/platform-picker';
 import { localizedPath } from '@/i18n/paths';
-import { platformFrom } from '@/lib/platforms';
+import { livePlatformsFor, platformFrom } from '@/lib/platforms';
+import { currentSession } from '@/lib/session';
 
 interface LinkAccountPageProps {
   readonly searchParams: Promise<{ readonly platform?: string | string[] }>;
 }
 
 export default async function LinkAccountPage({ searchParams }: LinkAccountPageProps) {
-  const [t, platforms, locale, query] = await Promise.all([
+  const [t, platforms, locale, query, session] = await Promise.all([
     getTranslations('link'),
     getTranslations('platforms'),
     getLocale(),
     searchParams,
+    currentSession(),
   ]);
-  const platform = platformFrom(query.platform);
+  const live = livePlatformsFor(session?.features);
+  const platform = platformFrom(query.platform, live);
   return (
     <>
       <div className="flex flex-col gap-2">
         <PageHeader title={t('title')} />
         <p className="text-muted-foreground">{t('lead')}</p>
       </div>
-      <PlatformPicker selected={platform} title={platforms('choose')} />
+      <PlatformPicker selected={platform} title={platforms('choose')} live={live} />
       <LinkSteps current="account" />
       <section className="rounded-2xl border border-border bg-card p-5">
         <LinkStartForm

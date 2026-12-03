@@ -1,14 +1,16 @@
 import { getTranslations } from 'next-intl/server';
 import { PlatformIcon } from '@/components/platform/platform-icon';
 import { LocaleLink } from '@/i18n/locale-link';
-import { livePlatforms, upcomingPlatforms, type PlatformId } from '@/lib/platforms';
+import type { Platform } from '@engagement-exchange/contracts';
+import { upcomingPlatformsFor, type PlatformId } from '@/lib/platforms';
 
 interface PlatformPickerProps {
   readonly selected: PlatformId;
   readonly title: string;
+  readonly live: readonly Platform[];
 }
 
-export async function PlatformPicker({ selected, title }: PlatformPickerProps) {
+export async function PlatformPicker({ selected, title, live }: PlatformPickerProps) {
   const t = await getTranslations('platforms');
   return (
     <section aria-labelledby="platform-picker" className="flex flex-col gap-3">
@@ -16,7 +18,7 @@ export async function PlatformPicker({ selected, title }: PlatformPickerProps) {
         {title}
       </h2>
       <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-        {livePlatforms.map((id) => (
+        {live.map((id) => (
           <li key={id}>
             <LocaleLink
               href={`/accounts/link?platform=${id}`}
@@ -32,7 +34,7 @@ export async function PlatformPicker({ selected, title }: PlatformPickerProps) {
             </LocaleLink>
           </li>
         ))}
-        {upcomingPlatforms.map((id) => (
+        {upcomingPlatformsFor(live).map((id) => (
           <li
             key={id}
             className="flex min-h-touch items-center gap-3 rounded-2xl border border-dashed border-input bg-card p-4"

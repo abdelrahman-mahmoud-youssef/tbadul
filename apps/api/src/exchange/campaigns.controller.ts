@@ -36,7 +36,7 @@ import {
   SerializeOptions,
 } from '@nestjs/common';
 import { Caller, type Principal } from '../auth/session.ts';
-import type { Api } from '../core/compose.ts';
+import { requirePlatform, type Api } from '../core/compose.ts';
 import { API } from '../core/tokens.ts';
 import { ApiError } from '../http/errors.ts';
 import { RateLimited } from '../http/rate-limit.ts';
@@ -67,10 +67,12 @@ export class CampaignsController {
   private readonly exchange: Exchange;
 
   private readonly analyticsEnabled: boolean;
+  private readonly features: Api['features'];
 
   constructor(@Inject(EXCHANGE) exchange: Exchange, @Inject(API) api: Api) {
     this.exchange = exchange;
     this.analyticsEnabled = api.features.campaignAnalytics;
+    this.features = api.features;
   }
 
   private present(campaign: Campaign) {
@@ -90,6 +92,7 @@ export class CampaignsController {
     @Caller() caller: Principal,
     @Body({ schema: campaignRequest }) body: CampaignRequest,
   ): Promise<CampaignResponse> {
+    requirePlatform(this.features, body.platform);
     const created = await this.exchange.campaigns.create({
       advertiserUserId: caller.userId,
       ...specOf(body),
@@ -170,6 +173,7 @@ export class CampaignsController {
     @Param('id', { schema: campaignIdParam }) id: string,
     @Body({ schema: campaignRequest }) body: CampaignRequest,
   ): Promise<CampaignResponse> {
+    requirePlatform(this.features, body.platform);
     const edited = await this.exchange.campaigns.edit(id, caller.userId, specOf(body));
     if (!edited.ok) throw campaignFailure(edited.error);
     return { campaign: await this.present(edited.value) };

@@ -32,6 +32,7 @@ import {
   type SpendLedger,
 } from '@engagement-exchange/verification';
 import { createAuth, type Auth } from '../auth/auth.ts';
+import { ApiError } from '../http/errors.ts';
 import type { Exchange } from '@engagement-exchange/exchange';
 import { composeExchange } from './compose-exchange.ts';
 import type { Env } from './config.ts';
@@ -66,6 +67,7 @@ export interface Features {
   readonly campaignAnalytics: boolean;
   readonly settings: boolean;
   readonly landing: boolean;
+  readonly instagram: boolean;
 }
 
 export interface ApiParts {
@@ -74,6 +76,13 @@ export interface ApiParts {
 }
 
 const pageCap = 3;
+
+const withInstagram = (env: Env, orders: SourceOrders): SourceOrders => {
+  if (!env.INSTAGRAM_ENABLED || env.HIKERAPI_ACCESS_KEY === undefined) return orders;
+  const add = (names: readonly KnownSourceName[]) =>
+    names.includes('hiker') ? names : [...names, 'hiker' as const];
+  return { ...orders, profile: add(orders.profile), follows: add(orders.follows) };
+};
 
 const configuredOrders = (env: Env): SourceOrders => ({
   profile:
@@ -111,6 +120,12 @@ const dailyBudgets = (env: Env, sources: AssembledSources): SourceBudgets => {
         : { unit: 'request', daily: env.TOKAPI_DAILY_REQUESTS },
     ],
     [
+      'hiker',
+      env.HIKERAPI_DAILY_REQUESTS === undefined
+        ? undefined
+        : { unit: 'request', daily: env.HIKERAPI_DAILY_REQUESTS },
+    ],
+    [
       'lamatok',
       env.LAMATOK_DAILY_REQUESTS === undefined
         ? undefined
@@ -135,6 +150,7 @@ const assembled = (env: Env): AssembledSources =>
         ...(env.ENSEMBLEDATA_TOKEN === undefined ? [] : [env.ENSEMBLEDATA_TOKEN]),
       ],
       rapidApiKey: env.RAPIDAPI_KEY ?? env.SCRAPTIK_RAPIDAPI_KEY,
+      hikerKey: env.INSTAGRAM_ENABLED ? env.HIKERAPI_ACCESS_KEY : undefined,
     },
     createHttpClient({ headers: () => ({}) }),
   );
@@ -152,7 +168,10 @@ const checkLogSink = (database: DatabaseClient, env: Env, warn: Warn): Measureme
 
 export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<Api, string> => {
   const sources = parts.sources ?? assembled(env);
-  const planned = planSourceOrders(configuredOrders(env), new Set(sources.keys()));
+  const planned = planSourceOrders(
+    withInstagram(env, configuredOrders(env)),
+    new Set(sources.keys()),
+  );
   if (!planned.ok) return err(`no configured source left for ${planned.error.check} checks`);
   const { orders, leftOut } = planned.value;
   const database = createDatabase(env.DATABASE_URL);
@@ -229,8 +248,15 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
       campaignAnalytics: exchange !== undefined && env.CAMPAIGN_ANALYTICS_ENABLED,
       settings: env.SETTINGS_ENABLED,
       landing: env.LANDING_SECTIONS_ENABLED,
+      instagram: env.INSTAGRAM_ENABLED && env.HIKERAPI_ACCESS_KEY !== undefined,
     },
     budgets,
     spend,
   });
+};
+
+export const requirePlatform = (features: Features, platform: string): void => {
+  if (platform === 'instagram' && !features.instagram) {
+    throw new ApiError({ code: 'platform_unavailable' });
+  }
 };
