@@ -75,12 +75,14 @@ export class AdminController {
   async pool(): Promise<PoolResponse> {
     return {
       pools: await Promise.all(
-        platforms.map(async (name) => ({
-          platform: name,
-          accounts: (await this.accounts.listVerificationAccounts({ platform: name })).map(
-            presentPooledAccount,
-          ),
-        })),
+        platforms
+          .filter((name) => name !== 'instagram' || this.features.instagram)
+          .map(async (name) => ({
+            platform: name,
+            accounts: (await this.accounts.listVerificationAccounts({ platform: name })).map(
+              presentPooledAccount,
+            ),
+          })),
       ),
     };
   }

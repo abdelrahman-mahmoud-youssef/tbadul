@@ -43,7 +43,11 @@ export class ClaimsController {
   @SerializeOptions({ schema: linkedAccountsResponse })
   async linkedAccounts(@Caller() caller: Principal): Promise<LinkedAccountsResponse> {
     const platforms = await this.social.listLinkedAccounts({ userId: caller.userId });
-    return { platforms: platforms.map(presentPlatformAccounts) };
+    return {
+      platforms: platforms
+        .filter((entry) => entry.platform !== 'instagram' || this.features.instagram)
+        .map(presentPlatformAccounts),
+    };
   }
 
   @Post('claims')
