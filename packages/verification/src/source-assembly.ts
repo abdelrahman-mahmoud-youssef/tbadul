@@ -1,4 +1,5 @@
 import { ensembledataSource } from './adapters/ensembledata/ensembledata-source.ts';
+import { hikerapiSource } from './adapters/hikerapi/hikerapi-source.ts';
 import type { HttpClient } from './adapters/http/http-client.ts';
 import { lamatokSource } from './adapters/lamatok/lamatok-source.ts';
 import { scraperSource } from './adapters/scraper/scraper-source.ts';
@@ -9,7 +10,14 @@ import { checkKinds, type CheckKind } from './domain/check.ts';
 import { err, ok, type Result } from './domain/result.ts';
 import type { VerificationSource } from './ports/verification-source.ts';
 
-export const knownSourceNames = ['scraper', 'lamatok', 'ensemble', 'scraptik', 'tokapi'] as const;
+export const knownSourceNames = [
+  'scraper',
+  'lamatok',
+  'ensemble',
+  'scraptik',
+  'tokapi',
+  'hiker',
+] as const;
 
 export type KnownSourceName = (typeof knownSourceNames)[number];
 
@@ -52,6 +60,7 @@ export interface SourceCredentials {
   readonly lamatokKey?: string | undefined;
   readonly ensembleTokens?: readonly string[] | undefined;
   readonly rapidApiKey?: string | undefined;
+  readonly hikerKey?: string | undefined;
 }
 
 export type AssembledSources = ReadonlyMap<KnownSourceName, VerificationSource>;
@@ -74,6 +83,9 @@ export const assembleSources = (
     const rapidApi = { http, rapidApiKey: credentials.rapidApiKey };
     sources.set('tokapi', tokapiSource(rapidApi));
     sources.set('scraptik', scraptikSource(rapidApi));
+  }
+  if (credentials.hikerKey !== undefined) {
+    sources.set('hiker', hikerapiSource({ http, accessKey: credentials.hikerKey }));
   }
   return sources;
 };
