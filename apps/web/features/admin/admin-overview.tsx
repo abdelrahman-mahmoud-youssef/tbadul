@@ -23,13 +23,17 @@ const fieldClass = `${baseField} text-start`;
 export async function AdminOverview({ added, error }: AdminOverviewProps) {
   const addition = poolAddition.safeParse(added);
   const failure = errorCode.safeParse(error);
-  const [t, errors, { pools }, { counts }] = await Promise.all([
+  const [t, errors, platforms, { pools }, { counts }] = await Promise.all([
     getTranslations('admin'),
     getTranslations('errors'),
+    getTranslations('platforms'),
     serverRequest(poolResponse, '/admin/pool'),
     serverRequest(fallbacksResponse, '/admin/fallbacks'),
   ]);
-  const accounts = pools.flatMap((pool) => pool.accounts);
+  const accounts = pools.flatMap((pool) =>
+    pool.accounts.map((account) => ({ ...account, platform: pool.platform })),
+  );
+  const choosing = pools.length > 1;
 
   return (
     <div className="flex flex-col gap-6">
@@ -44,6 +48,22 @@ export async function AdminOverview({ added, error }: AdminOverviewProps) {
           <p className="text-muted-foreground">{t('addLead')}</p>
         </div>
         <form action={addPoolAccount} className="flex flex-col gap-4">
+          {choosing ? (
+            <div className="flex flex-col gap-2">
+              <label htmlFor="pool-platform" className="font-medium">
+                {platforms('choose')}
+              </label>
+              <select id="pool-platform" name="platform" className={fieldClass}>
+                {pools.map((pool) => (
+                  <option key={pool.platform} value={pool.platform}>
+                    {platforms(`${pool.platform}.name`)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <input type="hidden" name="platform" value="tiktok" />
+          )}
           <div className="flex flex-col gap-2">
             <label htmlFor="pool-account" className="font-medium">
               {t('addLabel')}
@@ -107,6 +127,7 @@ export async function AdminOverview({ added, error }: AdminOverviewProps) {
                       </bdi>
                     </span>
                     <span className="text-sm text-muted-foreground">
+                      {choosing && `${platforms(`${account.platform}.name`)} · `}
                       {account.active ? t('active') : t('inactive')}
                       {' · '}
                       {t('assigned', { count: formatNumber(account.assignedCount) })}
@@ -114,6 +135,7 @@ export async function AdminOverview({ added, error }: AdminOverviewProps) {
                   </div>
                   <form action={togglePoolAccount}>
                     <input type="hidden" name="accountId" value={account.accountId} />
+                    <input type="hidden" name="platform" value={account.platform} />
                     <input type="hidden" name="active" value={String(account.active)} />
                     <Button type="submit" variant="outline">
                       {account.active ? t('deactivate') : t('activate')}

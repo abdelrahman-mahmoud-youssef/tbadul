@@ -1,6 +1,11 @@
 'use server';
 
-import { addPoolAccountResponse, poolAccountResponse } from '@engagement-exchange/contracts';
+import {
+  addPoolAccountResponse,
+  poolAccountResponse,
+  platform,
+  type Platform,
+} from '@engagement-exchange/contracts';
 import { redirect } from 'next/navigation';
 import { localizedPath } from '@/i18n/paths';
 import { actionLocale } from '@/lib/action-locale';
@@ -16,12 +21,17 @@ const failureQuery = (error: unknown): string => {
   return `error=${error.error.code}`;
 };
 
+const platformOf = (form: FormData): Platform => {
+  const parsed = platform.safeParse(formText(form, 'platform'));
+  return parsed.success ? parsed.data : 'tiktok';
+};
+
 export async function addPoolAccount(form: FormData): Promise<never> {
   let query: string;
   try {
     const added = await serverRequest(addPoolAccountResponse, '/admin/pool', {
       method: 'POST',
-      body: { platform: 'tiktok', account: formText(form, 'account') },
+      body: { platform: platformOf(form), account: formText(form, 'account') },
     });
     query = `added=${added.status}`;
   } catch (error) {
@@ -38,7 +48,7 @@ export async function togglePoolAccount(form: FormData): Promise<never> {
       `/admin/pool/${encodeURIComponent(formText(form, 'accountId'))}`,
       {
         method: 'PATCH',
-        body: { platform: 'tiktok', active: formText(form, 'active') !== 'true' },
+        body: { platform: platformOf(form), active: formText(form, 'active') !== 'true' },
       },
     );
   } catch (error) {
