@@ -10,6 +10,7 @@ import {
   fakeSource,
   followingPages,
   manualClock,
+  type FakeAnswers,
   type FollowsHandler,
   type ManualClock,
 } from '@engagement-exchange/verification/testing';
@@ -73,43 +74,45 @@ const followsIn =
     return followingPages(listed.map((value) => ({ value })))(check, context);
   };
 
+const profileIn =
+  (
+    world: World,
+    unit: 'units' | 'request',
+  ): Extract<FakeAnswers['profile'], (...args: never[]) => unknown> =>
+  (check) => {
+    const handle = check.subject.value;
+    if (world.failing.has(handle)) {
+      return Promise.resolve({
+        outcome: 'source_error',
+        error: { kind: 'network', message: 'unreachable' },
+      });
+    }
+    const profile = world.profiles.get(handle) ?? {};
+    if (profile.missing === true) {
+      return Promise.resolve({ outcome: 'not_found', cost: { unit, amount: 1 } });
+    }
+    return Promise.resolve({
+      outcome: 'verified',
+      evidence: {
+        accountId: accountId(check.subject.platform, idOf(handle).value),
+        bio: '',
+        isPrivate: profile.isPrivate ?? false,
+        followingVisible: true,
+        followerCount: profile.followerCount ?? 100,
+        followingCount: world.following.get(handle)?.size ?? 0,
+        videoCount: 10,
+        latestPostAt: world.clock.now() - dayMs,
+      },
+      cost: { unit, amount: 1 },
+    });
+  };
+
 export const sourcesOf = (world: World): AssembledSources => {
   const follows = followsIn(world);
   return new Map<KnownSourceName, ReturnType<typeof fakeSource>>([
-    [
-      'ensemble',
-      fakeSource('ensemble', {
-        profile: (check) => {
-          const handle = check.subject.value;
-          if (world.failing.has(handle)) {
-            return Promise.resolve({
-              outcome: 'source_error',
-              error: { kind: 'network', message: 'unreachable' },
-            });
-          }
-          const profile = world.profiles.get(handle) ?? {};
-          if (profile.missing === true) {
-            return Promise.resolve({ outcome: 'not_found', cost: { unit: 'units', amount: 1 } });
-          }
-          return Promise.resolve({
-            outcome: 'verified',
-            evidence: {
-              accountId: idOf(handle),
-              bio: '',
-              isPrivate: profile.isPrivate ?? false,
-              followingVisible: true,
-              followerCount: profile.followerCount ?? 100,
-              followingCount: world.following.get(handle)?.size ?? 0,
-              videoCount: 10,
-              latestPostAt: world.clock.now() - dayMs,
-            },
-            cost: { unit: 'units', amount: 1 },
-          });
-        },
-        follows,
-      }),
-    ],
+    ['ensemble', fakeSource('ensemble', { profile: profileIn(world, 'units'), follows })],
     ['scraptik', fakeSource('scraptik', { follows })],
+    ['hiker', fakeSource('hiker', { profile: profileIn(world, 'request'), follows }, 'instagram')],
   ]);
 };
 

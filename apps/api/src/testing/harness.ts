@@ -117,21 +117,26 @@ export const signUpAdmin = async (test: TestApi): Promise<User> => {
   return admin;
 };
 
-export const seedPool = async (test: TestApi): Promise<string> => {
+export const seedPool = async (
+  test: TestApi,
+  platform: 'tiktok' | 'instagram' = 'tiktok',
+): Promise<string> => {
   const handle = uniqueHandle('pool');
   const added = await test.api.verificationAccounts.addVerificationAccount({
-    platform: 'tiktok',
+    platform,
     account: handle,
   });
   if (!added.ok) throw new Error(added.error.kind);
   return handle;
 };
 
-export const startClaim = (test: TestApi, user: User, account: string): Promise<Reply> =>
-  call(test.app, 'POST', '/api/claims', {
-    cookie: user.cookie,
-    body: { platform: 'tiktok', account },
-  });
+export const startClaim = (
+  test: TestApi,
+  user: User,
+  account: string,
+  platform: 'tiktok' | 'instagram' = 'tiktok',
+): Promise<Reply> =>
+  call(test.app, 'POST', '/api/claims', { cookie: user.cookie, body: { platform, account } });
 
 export const verifyClaim = (test: TestApi, user: User, id: string): Promise<Reply> =>
   call(test.app, 'POST', `/api/claims/${id}/verify`, { cookie: user.cookie });
