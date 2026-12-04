@@ -15,6 +15,12 @@ export const policy: ClaimPolicy = {
     activeWithinDays: 90,
     inconclusiveBlocks: false,
   },
+  instagramEligibility: {
+    minFollowers: 50,
+    minPosts: 3,
+    activeWithinDays: 90,
+    inconclusiveBlocks: false,
+  },
   cooldown: { stepsMs: [30_000, 60_000, 120_000, 300_000], afterwardsMs: 600_000 },
   claimTtlMs: 86_400_000,
   eligibilityMaxAgeMs: 3_600_000,

@@ -44,6 +44,14 @@ export const socialAccountsConfigSchema = z.object({
     activeWithinDays: positiveInt.default(90),
     inconclusiveBlocks: z.boolean().default(false),
   }),
+  instagramEligibility: z
+    .object({
+      minFollowers: z.number().int().nonnegative().default(50),
+      minPosts: z.number().int().nonnegative().default(3),
+      activeWithinDays: positiveInt.default(90),
+      inconclusiveBlocks: z.boolean().default(false),
+    })
+    .default({ minFollowers: 50, minPosts: 3, activeWithinDays: 90, inconclusiveBlocks: false }),
   cooldown: z.object({
     stepsMs: z.array(positiveInt).min(1).default([30_000, 60_000, 120_000, 300_000]),
     afterwardsMs: positiveInt.default(600_000),

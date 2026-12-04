@@ -14,6 +14,7 @@ import {
 } from '../domain/claim.ts';
 import type { ClaimError } from '../domain/claim-error.ts';
 import { evaluateEligibility } from '../domain/eligibility.ts';
+import { instagramEligibilityRules } from '../domain/instagram-eligibility.ts';
 import { claimId, type UserId } from '../domain/ids.ts';
 import type { UseCaseDeps } from './deps.ts';
 import type { VerificationCandidate } from '../ports/verification-account-pool.ts';
@@ -98,11 +99,15 @@ export const startAccountClaimWith =
           userId,
           handle: handle.value,
           accountId,
-          eligibility: evaluateEligibility(
-            factsFrom(profile.evidence),
-            now,
-            deps.policy.eligibility,
-          ),
+          eligibility:
+            platform === 'instagram'
+              ? evaluateEligibility(
+                  factsFrom(profile.evidence),
+                  now,
+                  deps.policy.instagramEligibility,
+                  instagramEligibilityRules,
+                )
+              : evaluateEligibility(factsFrom(profile.evidence), now, deps.policy.eligibility),
           startedAt: now,
           ttlMs: deps.policy.claimTtlMs,
         };

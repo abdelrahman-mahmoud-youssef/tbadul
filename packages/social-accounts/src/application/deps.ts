@@ -8,6 +8,7 @@ import type { VerificationAccountPool } from '../ports/verification-account-pool
 
 export interface ClaimPolicy {
   readonly eligibility: EligibilityConfig;
+  readonly instagramEligibility: EligibilityConfig;
   readonly cooldown: CooldownSchedule;
   readonly claimTtlMs: number;
   readonly eligibilityMaxAgeMs: number;
