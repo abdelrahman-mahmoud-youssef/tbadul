@@ -125,8 +125,25 @@ describe.skipIf(databaseUrl === null)('screens behind their own switches', () =>
     expect(errorEnvelope.parse(claim.body).error.code).toBe('platform_unavailable');
     await test.close();
 
-    test = await startApi({ INSTAGRAM_ENABLED: 'true', HIKERAPI_ACCESS_KEY: 'test-key' });
+    test = await startApi({
+      EXCHANGE_ENABLED: 'true',
+      INSTAGRAM_ENABLED: 'true',
+      HIKERAPI_ACCESS_KEY: 'test-key',
+    });
     const features = parsed(featuresResponse, await call(test.app, 'GET', '/api/features'));
     expect(features.features.instagram).toBe(true);
+    const owner = await signUp(test.app);
+    const liking = await call(test.app, 'POST', '/api/campaigns', {
+      cookie: owner.cookie,
+      body: {
+        platform: 'instagram',
+        title: 'Like',
+        targets: [{ kind: 'like', url: 'https://www.instagram.com/p/AbC123/', slots: 1 }],
+      },
+    });
+    expect(errorEnvelope.parse(liking.body).error).toEqual({
+      code: 'campaign_invalid',
+      details: { issues: ['instagram_follow_only'] },
+    });
   });
 });

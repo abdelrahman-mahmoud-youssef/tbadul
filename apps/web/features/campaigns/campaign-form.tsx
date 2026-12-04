@@ -3,6 +3,7 @@ import {
   pricingResponse,
   walletResponse,
   type ErrorCode,
+  type Platform,
 } from '@engagement-exchange/contracts';
 import { Plus, Trash2 } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
@@ -22,6 +23,7 @@ const inputClass =
 interface CampaignFormProps {
   readonly targets: number;
   readonly error: string | undefined;
+  readonly platform: Platform;
 }
 
 const knownError = (value: string | undefined): ErrorCode | 'invalid_reward' | undefined => {
@@ -30,7 +32,7 @@ const knownError = (value: string | undefined): ErrorCode | 'invalid_reward' | u
   return parsed.success ? parsed.data : undefined;
 };
 
-export async function CampaignForm({ targets, error }: CampaignFormProps) {
+export async function CampaignForm({ targets, error, platform }: CampaignFormProps) {
   const [t, vocabulary, errors, pricing, { wallet }] = await Promise.all([
     getTranslations('campaigns'),
     getTranslations('exchange'),
@@ -47,6 +49,7 @@ export async function CampaignForm({ targets, error }: CampaignFormProps) {
   return (
     <form action={createCampaign} className="flex flex-col gap-6">
       <input type="hidden" name="targets" value={count} />
+      <input type="hidden" name="platform" value={platform} />
       <div className="flex flex-col gap-2">
         <label htmlFor="campaign-title" className="font-medium">
           {t('titleLabel')}
@@ -70,7 +73,7 @@ export async function CampaignForm({ targets, error }: CampaignFormProps) {
               </label>
               <select id={`${prefix}-kind`} name={`kind-${String(index)}`} className={inputClass}>
                 <option value="follow">{vocabulary('kinds.follow')}</option>
-                <option value="like">{vocabulary('kinds.like')}</option>
+                {platform === 'tiktok' && <option value="like">{vocabulary('kinds.like')}</option>}
               </select>
             </div>
             <div className="flex flex-col gap-2">
@@ -132,7 +135,7 @@ export async function CampaignForm({ targets, error }: CampaignFormProps) {
       <div className="flex flex-wrap gap-2">
         {count < maxTargets && (
           <LocaleLink
-            href={`/campaigns/new?targets=${String(count + 1)}`}
+            href={`/campaigns/new?platform=${platform}&targets=${String(count + 1)}`}
             className={buttonVariants({ variant: 'outline' })}
           >
             <Plus aria-hidden="true" />
@@ -141,7 +144,7 @@ export async function CampaignForm({ targets, error }: CampaignFormProps) {
         )}
         {count > 1 && (
           <LocaleLink
-            href={`/campaigns/new?targets=${String(count - 1)}`}
+            href={`/campaigns/new?platform=${platform}&targets=${String(count - 1)}`}
             className={buttonVariants({ variant: 'ghost' })}
           >
             <Trash2 aria-hidden="true" />

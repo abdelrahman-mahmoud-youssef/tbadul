@@ -1,6 +1,6 @@
 'use server';
 
-import { campaignResponse, type ErrorCode } from '@engagement-exchange/contracts';
+import { campaignResponse, platform, type ErrorCode } from '@engagement-exchange/contracts';
 import { redirect } from 'next/navigation';
 import { localizedPath } from '@/i18n/paths';
 import { actionLocale } from '@/lib/action-locale';
@@ -26,6 +26,8 @@ const targetsOf = (form: FormData, count: number) =>
 export async function createCampaign(form: FormData): Promise<never> {
   const locale = await actionLocale();
   const count = Math.min(Math.max(Number.parseInt(formText(form, 'targets'), 10) || 1, 1), 5);
+  const chosen = platform.safeParse(formText(form, 'platform'));
+  const on = chosen.success ? chosen.data : 'tiktok';
   let failure: ErrorCode | 'invalid_reward';
   try {
     const targets = targetsOf(form, count);
@@ -34,7 +36,7 @@ export async function createCampaign(form: FormData): Promise<never> {
     } else {
       const created = await serverRequest(campaignResponse, '/campaigns', {
         method: 'POST',
-        body: { platform: 'tiktok', title: formText(form, 'title'), targets },
+        body: { platform: on, title: formText(form, 'title'), targets },
       });
       return redirect(localizedPath(`/campaigns/${created.campaign.id}`, locale));
     }
@@ -43,6 +45,9 @@ export async function createCampaign(form: FormData): Promise<never> {
     failure = error.error.code;
   }
   return redirect(
-    localizedPath(`/campaigns/new?targets=${String(count)}&error=${failure}`, locale),
+    localizedPath(
+      `/campaigns/new?platform=${on}&targets=${String(count)}&error=${failure}`,
+      locale,
+    ),
   );
 }
