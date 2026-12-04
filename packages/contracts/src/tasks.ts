@@ -48,6 +48,7 @@ export const reservationHold = z.object({
 export type ReservationHold = z.infer<typeof reservationHold>;
 
 export const reservation = z.object({
+  platform: platform.default('tiktok'),
   id: z.uuid(),
   targetId: z.uuid(),
   kind: targetKind,

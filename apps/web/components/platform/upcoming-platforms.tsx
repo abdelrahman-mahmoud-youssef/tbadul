@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { livePlatformsFor, upcomingPlatformsFor } from '@/lib/platforms';
+import { publicFeatures } from '@/lib/public-features';
 import { PlatformIcon } from './platform-icon';
 
 interface UpcomingPlatformsProps {
@@ -8,7 +9,7 @@ interface UpcomingPlatformsProps {
 }
 
 export async function UpcomingPlatforms({ title, body }: UpcomingPlatformsProps) {
-  const t = await getTranslations('platforms');
+  const [t, features] = await Promise.all([getTranslations('platforms'), publicFeatures()]);
   return (
     <section aria-labelledby="upcoming-platforms" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
@@ -18,7 +19,7 @@ export async function UpcomingPlatforms({ title, body }: UpcomingPlatformsProps)
         {body === undefined ? null : <p className="text-muted-foreground">{body}</p>}
       </div>
       <ul className="grid gap-3 md:grid-cols-3">
-        {upcomingPlatformsFor(livePlatformsFor(undefined)).map((id) => (
+        {upcomingPlatformsFor(livePlatformsFor(features)).map((id) => (
           <li
             key={id}
             className="flex items-center gap-3 rounded-2xl border border-dashed border-input bg-card p-4"

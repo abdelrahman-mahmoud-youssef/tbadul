@@ -1,8 +1,7 @@
-import { featuresResponse } from '@engagement-exchange/contracts';
 import { Megaphone, UserRound } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { formatNumber } from '@/lib/format';
-import { serverRequest } from '@/lib/server-api';
+import { publicFeatures } from '@/lib/public-features';
 
 const audiences = [
   { key: 'advertisers', icon: Megaphone },
@@ -11,13 +10,7 @@ const audiences = [
 
 const flow = ['fund', 'reserve', 'check', 'pay'] as const;
 
-const enabled = async (): Promise<boolean> => {
-  try {
-    return (await serverRequest(featuresResponse, '/features')).features.landing;
-  } catch {
-    return false;
-  }
-};
+const enabled = async (): Promise<boolean> => (await publicFeatures())?.landing === true;
 
 export async function LandingSections() {
   const [t, on] = await Promise.all([getTranslations('landing'), enabled()]);

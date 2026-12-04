@@ -135,6 +135,7 @@ export const presentTask = (target: TaskTarget) => ({
 });
 
 export const presentReservation = (view: ReservationView): ReservationBody => ({
+  platform: view.target.platform,
   id: view.id,
   targetId: view.targetId,
   state: view.state,

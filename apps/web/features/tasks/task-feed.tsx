@@ -30,9 +30,10 @@ const feedQuery = (filters: FeedFilters | undefined): string =>
   ].join('&');
 
 export async function TaskFeed({ filters }: { readonly filters: FeedFilters | undefined }) {
-  const [t, vocabulary, locale, linked, feed] = await Promise.all([
+  const [t, vocabulary, platforms, locale, linked, feed] = await Promise.all([
     getTranslations('tasks'),
     getTranslations('exchange'),
+    getTranslations('platforms'),
     getLocale(),
     serverRequest(linkedAccountsResponse, '/linked-accounts'),
     serverRequest(taskPage, `/tasks?${feedQuery(filters)}`),
@@ -119,6 +120,7 @@ export async function TaskFeed({ filters }: { readonly filters: FeedFilters | un
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="rounded-full bg-secondary px-3 py-1 text-sm text-secondary-foreground">
                 {vocabulary(`kinds.${task.kind}`)}
+                {task.platform !== 'tiktok' && ` · ${platforms(`${task.platform}.name`)}`}
               </span>
               <span className="text-muted-foreground">
                 {t('slotsOpen', { count: formatNumber(task.slotsOpen) })}

@@ -9,15 +9,21 @@ import { millisecondsUntil } from '@/lib/wait';
 import { TaskVerify } from './task-verify';
 
 export async function TaskFlow({ id }: { readonly id: string }) {
-  const [t, vocabulary, { reservation }] = await Promise.all([
+  const [t, vocabulary, platforms, { reservation }] = await Promise.all([
     getTranslations('tasks'),
     getTranslations('exchange'),
+    getTranslations('platforms'),
     serverRequest(reservationResponse, `/reservations/${id}`),
   ]);
+  const profileBase = {
+    tiktok: 'https://www.tiktok.com/@',
+    instagram: 'https://www.instagram.com/',
+  } as const;
   const link =
     reservation.account === undefined
       ? reservation.contentUrl
-      : `https://www.tiktok.com/@${reservation.account}`;
+      : `${profileBase[reservation.platform]}${reservation.account}`;
+  const platformName = platforms(`${reservation.platform}.name`);
 
   return (
     <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
@@ -34,7 +40,10 @@ export async function TaskFlow({ id }: { readonly id: string }) {
         <>
           <p className="text-lg">
             {reservation.kind === 'follow'
-              ? t('followInstruction', { account: `@${reservation.account ?? ''}` })
+              ? t('followInstruction', {
+                  account: `@${reservation.account ?? ''}`,
+                  platform: platformName,
+                })
               : t('likeInstruction')}
           </p>
           {link !== undefined && (
@@ -45,7 +54,7 @@ export async function TaskFlow({ id }: { readonly id: string }) {
               className={`${buttonVariants({ variant: 'outline', size: 'lg' })} self-start`}
             >
               <ExternalLink aria-hidden="true" />
-              {t('openTikTok')}
+              {t('openPlatform', { platform: platformName })}
             </a>
           )}
           <p className="text-muted-foreground">
