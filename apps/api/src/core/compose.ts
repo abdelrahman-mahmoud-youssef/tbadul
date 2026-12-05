@@ -190,6 +190,8 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
       pageCap,
       confirmNotFollowing: env.VERIFICATION_CONFIRM_NOT_FOLLOWING,
       confirmNotFound: env.VERIFICATION_CONFIRM_NOT_FOUND,
+      confirmSameSource: ['instagram'],
+      confirmDelayMs: env.VERIFICATION_CONFIRM_DELAY_SECONDS * 1000,
       budgets: Object.fromEntries(budgets),
       concurrency: Object.fromEntries(
         [...sources.keys()].map((name) => [

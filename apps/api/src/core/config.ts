@@ -77,6 +77,7 @@ export const envSchema = z.object({
   SETTINGS_ENABLED: flag,
   LANDING_SECTIONS_ENABLED: flag,
   INSTAGRAM_ENABLED: flag,
+  VERIFICATION_CONFIRM_DELAY_SECONDS: z.coerce.number().int().nonnegative().default(3),
   HOLD_PERIOD_HOURS: positiveInt.default(168),
   RESERVATION_TTL_MINUTES: positiveInt.default(15),
   MAX_OPEN_RESERVATIONS_PER_USER: positiveInt.default(5),

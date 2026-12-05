@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { platforms } from './domain/platform.ts';
 import { withBudget, type BudgetReached } from './adapters/resilience/with-budget.ts';
 import { withBulkhead } from './adapters/resilience/with-bulkhead.ts';
 import { withTimeout } from './adapters/resilience/with-timeout.ts';
@@ -34,6 +35,8 @@ export const verifierConfigSchema = z.object({
   pageCap: z.number().int().positive(),
   confirmNotFollowing: z.boolean().default(true),
   confirmNotFound: z.boolean().default(true),
+  confirmSameSource: z.array(z.enum(platforms)).default([]),
+  confirmDelayMs: z.number().int().nonnegative().default(0),
   listCacheTtlMs: z.number().int().nonnegative().default(30_000),
   budgets: z
     .record(
@@ -92,6 +95,8 @@ export const createVerifier = (config: VerifierConfig, deps: VerifierDeps): Veri
     pageCap,
     confirmNotFollowing,
     confirmNotFound,
+    confirmSameSource,
+    confirmDelayMs,
     listCacheTtlMs,
     budgets,
     concurrency,
@@ -140,6 +145,13 @@ export const createVerifier = (config: VerifierConfig, deps: VerifierDeps): Veri
     pageCap,
     confirmNotFollowing,
     confirmNotFound,
+    confirmSameSource: new Set(confirmSameSource),
+    ...(confirmDelayMs > 0 && {
+      pauseBeforeConfirm: () =>
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, confirmDelayMs);
+        }),
+    }),
     ...(listCacheTtlMs > 0 && { following: followingCache(listCacheTtlMs, clock) }),
   };
   const chain = verifyWith(chainDeps);

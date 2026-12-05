@@ -39,6 +39,8 @@ export interface ChainDeps {
   readonly pageCap: number;
   readonly confirmNotFollowing: boolean;
   readonly confirmNotFound?: boolean;
+  readonly pauseBeforeConfirm?: () => Promise<void>;
+  readonly confirmSameSource?: ReadonlySet<Platform>;
   readonly following?: FollowingCache;
 }
 
@@ -148,6 +150,20 @@ const awaitsConfirmation = (
   ((answer.outcome === 'not_following' && deps.confirmNotFollowing) ||
     (answer.outcome === 'not_found' && deps.confirmNotFound === true));
 
+const confirmationRounds = (
+  deps: ChainDeps,
+  eligible: readonly VerificationSource[],
+  platform: Platform,
+): readonly VerificationSource[] => {
+  const [only] = eligible;
+  return eligible.length === 1 &&
+    only !== undefined &&
+    deps.confirmNotFollowing &&
+    deps.confirmSameSource?.has(platform) === true
+    ? [only, only]
+    : eligible;
+};
+
 const leastSettled = <A extends Answer<CheckKind>>(answers: readonly A[]): A =>
   answers.reduce((least, answer) =>
     leastSettledFirst.indexOf(answer.outcome) < leastSettledFirst.indexOf(least.outcome)
@@ -206,11 +222,13 @@ const verifyFollows = async (
   );
   const settled = fromCache(deps, batch, attempts);
   const awaiting = new Map<number, Outcome>();
-  for (const source of eligible) {
+  const rounds = confirmationRounds(deps, eligible, batch.performer.platform);
+  for (const [round, source] of rounds.entries()) {
     const open = batch.targets.flatMap((target, index) =>
       settled.has(index) ? [] : [{ target, index }],
     );
     if (open.length === 0) break;
+    if (round > 0 && source === rounds[round - 1]) await deps.pauseBeforeConfirm?.();
     const startedAt = deps.clock.now();
     const reply = await askSource(
       source,
@@ -236,7 +254,7 @@ const verifyFollows = async (
     for (const { index, answer } of answered) {
       if (answer.outcome === 'source_error') continue;
       const first = awaiting.get(index);
-      if (awaitsConfirmation(deps, answer, eligible) && first === undefined) {
+      if (awaitsConfirmation(deps, answer, rounds) && first === undefined) {
         awaiting.set(index, answer.outcome);
         continue;
       }
