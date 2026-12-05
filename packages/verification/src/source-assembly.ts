@@ -1,6 +1,7 @@
 import { ensembledataSource } from './adapters/ensembledata/ensembledata-source.ts';
 import { hikerapiSource } from './adapters/hikerapi/hikerapi-source.ts';
 import type { HttpClient } from './adapters/http/http-client.ts';
+import { telegramSource } from './adapters/telegram/telegram-source.ts';
 import { lamatokSource } from './adapters/lamatok/lamatok-source.ts';
 import { scraperSource } from './adapters/scraper/scraper-source.ts';
 import { sidecarSigner } from './adapters/scraper/sidecar/sidecar-signer.ts';
@@ -17,6 +18,7 @@ export const knownSourceNames = [
   'scraptik',
   'tokapi',
   'hiker',
+  'telegram',
 ] as const;
 
 export type KnownSourceName = (typeof knownSourceNames)[number];
@@ -61,6 +63,7 @@ export interface SourceCredentials {
   readonly ensembleTokens?: readonly string[] | undefined;
   readonly rapidApiKey?: string | undefined;
   readonly hikerKey?: string | undefined;
+  readonly telegramToken?: string | undefined;
 }
 
 export type AssembledSources = ReadonlyMap<KnownSourceName, VerificationSource>;
@@ -86,6 +89,9 @@ export const assembleSources = (
   }
   if (credentials.hikerKey !== undefined) {
     sources.set('hiker', hikerapiSource({ http, accessKey: credentials.hikerKey }));
+  }
+  if (credentials.telegramToken !== undefined) {
+    sources.set('telegram', telegramSource({ http, token: credentials.telegramToken }));
   }
   return sources;
 };

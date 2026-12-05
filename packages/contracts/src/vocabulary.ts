@@ -107,7 +107,15 @@ export type StrikeReason = z.infer<typeof strikeReason>;
 export const costUnit = z.enum(['request', 'units', 'usd']);
 export type CostUnit = z.infer<typeof costUnit>;
 
-export const sourceName = z.enum(['scraper', 'lamatok', 'ensemble', 'scraptik', 'tokapi', 'hiker']);
+export const sourceName = z.enum([
+  'scraper',
+  'lamatok',
+  'ensemble',
+  'scraptik',
+  'tokapi',
+  'hiker',
+  'telegram',
+]);
 export type SourceName = z.infer<typeof sourceName>;
 
 export const poolAddition = z.enum(['added', 'present', 'inactive']);

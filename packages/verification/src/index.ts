@@ -12,6 +12,7 @@ export { fetchTransport, type Transport } from './adapters/http/transport.ts';
 export type { LamatokDeps } from './adapters/lamatok/lamatok-client.ts';
 export { hikerapiSource } from './adapters/hikerapi/hikerapi-source.ts';
 export { lamatokSource } from './adapters/lamatok/lamatok-source.ts';
+export { telegramSource } from './adapters/telegram/telegram-source.ts';
 export { scraperSource, type ScraperDeps } from './adapters/scraper/scraper-source.ts';
 export { sidecarSigner } from './adapters/scraper/sidecar/sidecar-signer.ts';
 export type { RapidApiDeps } from './adapters/rapidapi/rapidapi-client.ts';

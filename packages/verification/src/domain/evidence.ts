@@ -13,6 +13,7 @@ export interface ProfileEvidence {
   readonly avatarUrl?: string;
   readonly createdAt?: number;
   readonly latestPostAt?: number;
+  readonly managedByUs?: boolean;
 }
 
 export interface ListEvidence {

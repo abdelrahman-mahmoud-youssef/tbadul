@@ -79,12 +79,19 @@ export interface ApiParts {
 
 const pageCap = 3;
 
-const withInstagram = (env: Env, orders: SourceOrders): SourceOrders => {
-  if (!env.INSTAGRAM_ENABLED || env.HIKERAPI_ACCESS_KEY === undefined) return orders;
+const withSource = (orders: SourceOrders, name: KnownSourceName, on: boolean): SourceOrders => {
+  if (!on) return orders;
   const add = (names: readonly KnownSourceName[]) =>
-    names.includes('hiker') ? names : [...names, 'hiker' as const];
+    names.includes(name) ? names : [...names, name];
   return { ...orders, profile: add(orders.profile), follows: add(orders.follows) };
 };
+
+const withInstagram = (env: Env, orders: SourceOrders): SourceOrders =>
+  withSource(
+    withSource(orders, 'hiker', env.INSTAGRAM_ENABLED && env.HIKERAPI_ACCESS_KEY !== undefined),
+    'telegram',
+    env.TELEGRAM_ENABLED && env.TELEGRAM_BOT_TOKEN !== undefined,
+  );
 
 const configuredOrders = (env: Env): SourceOrders => ({
   profile:
@@ -153,6 +160,7 @@ const assembled = (env: Env): AssembledSources =>
       ],
       rapidApiKey: env.RAPIDAPI_KEY ?? env.SCRAPTIK_RAPIDAPI_KEY,
       hikerKey: env.INSTAGRAM_ENABLED ? env.HIKERAPI_ACCESS_KEY : undefined,
+      telegramToken: env.TELEGRAM_ENABLED ? env.TELEGRAM_BOT_TOKEN : undefined,
     },
     createHttpClient({ headers: () => ({}) }),
   );
