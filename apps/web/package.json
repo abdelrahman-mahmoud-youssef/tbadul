@@ -14,7 +14,8 @@
     "test:e2e": "playwright test --project=e2e",
     "test:exchange": "playwright test --project=exchange",
     "test:budget": "playwright test --project=budget",
-    "test:lighthouse": "playwright test --project=lighthouse"
+    "test:lighthouse": "playwright test --project=lighthouse",
+    "test:platforms": "playwright test -c playwright.platforms.config.ts"
   },
   "dependencies": {
     "@engagement-exchange/contracts": "workspace:*",

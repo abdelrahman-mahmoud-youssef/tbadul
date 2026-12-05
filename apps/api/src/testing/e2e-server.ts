@@ -11,6 +11,11 @@ const settings = z
     E2E_API_PORT: z.coerce.number().int().min(1).max(65_535).default(4100),
     E2E_CONTROL_PORT: z.coerce.number().int().min(1).max(65_535).default(4101),
     E2E_WEB_ORIGIN: z.url().default('http://localhost:3100'),
+    E2E_OVERRIDES: z
+      .string()
+      .default('{}')
+      .transform((raw): unknown => JSON.parse(raw))
+      .pipe(z.record(z.string(), z.string())),
   })
   .parse(process.env);
 
@@ -29,6 +34,7 @@ const created = await createApp(
       CAMPAIGN_ANALYTICS_ENABLED: 'true',
       SETTINGS_ENABLED: 'true',
       LANDING_SECTIONS_ENABLED: 'true',
+      ...settings.E2E_OVERRIDES,
     },
   ),
   { parts: { sources: sourcesOf(world), clock: world.clock } },
@@ -52,7 +58,7 @@ const commands = {
     followerCount: z.number().int().nonnegative().optional(),
   }),
   follow: z.object({ performer: handle, target: handle }),
-  account: z.object({ handle }),
+  account: z.object({ handle, platform: z.enum(['tiktok', 'instagram']).optional() }),
   failing: z.object({ handle, failing: z.boolean() }),
   advance: z.object({ ms: z.number().int().positive() }),
   admin: z.object({ email: z.email() }),
@@ -126,9 +132,10 @@ const routes: Record<string, (body: unknown) => unknown> = {
     return { now: new Date(world.clock.now()).toISOString() };
   },
   'POST /pool': async (body) => {
+    const { handle, platform } = commands.account.parse(body);
     const added = await api.verificationAccounts.addVerificationAccount({
-      platform: 'tiktok',
-      account: commands.account.parse(body).handle,
+      platform: platform ?? 'tiktok',
+      account: handle,
     });
     if (!added.ok) throw new Error(added.error.kind);
     return { handle: added.value.account.handle.value, status: added.value.status };
