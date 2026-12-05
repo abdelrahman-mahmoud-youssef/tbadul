@@ -112,4 +112,6 @@ Live tests are skipped unless the name `TELEGRAM_BOT_TOKEN` is present; the valu
 
 ## 11. Status
 
-The research above is done. Nothing in this plan is built yet; see the build status in `phase-2-core-platform.md` section 15.1.
+The research above is done.
+
+Built so far: the platform plumbing, the `getChatMember` source with tests against a fake Bot API, the bot-administrator check on campaign targets, and a live test that skips without the token. Not built yet: deep-link linking, the poller and its offset table, the link screen, and the browser project. Nothing in this plan is built yet; see the build status in `phase-2-core-platform.md` section 15.1.
