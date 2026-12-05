@@ -48,10 +48,14 @@ const resolveOne = async (
   const handle = parseHandle(platform, request.account);
   if (!handle.ok)
     return err({ kind: 'invalid', issues: [`targets.${String(index)}.invalid_account`] });
-  const profile = await deps.verifier.verify({ kind: 'profile', subject: handle.value });
+  const needsOurAdmin = handle.value.platform === 'telegram';
+  const profile = await deps.verifier.verify(
+    { kind: 'profile', subject: handle.value },
+    needsOurAdmin ? { maxAgeMs: 0 } : {},
+  );
   switch (profile.outcome) {
     case 'verified':
-      if (handle.value.platform === 'telegram' && profile.evidence.managedByUs !== true) {
+      if (needsOurAdmin && profile.evidence.managedByUs !== true) {
         return err({
           kind: 'invalid',
           issues: [`targets.${String(index)}.telegram_bot_not_admin`],

@@ -33,4 +33,5 @@ export const instagram: PlatformRules = {
     .trim()
     .transform(contentIdFrom)
     .pipe(z.string().regex(/^[A-Za-z0-9_-]+$/, 'characters')),
+  follows: 'list',
 };

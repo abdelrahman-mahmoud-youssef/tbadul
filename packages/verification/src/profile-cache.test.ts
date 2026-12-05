@@ -112,6 +112,16 @@ describe('the profile cache in front of the chain', () => {
     expect(source.calls).toHaveLength(2);
   });
 
+  it('reads live with a maxAgeMs of zero even when the cached profile was stored just now', async () => {
+    const { source, verifier } = setup();
+    await verifier.verify(profile);
+
+    await expect(verifier.verify(profile, { maxAgeMs: 0 })).resolves.toMatchObject({
+      source: 'lamatok',
+    });
+    expect(source.calls).toHaveLength(2);
+  });
+
   it('stops trusting a handle after handleTtlMs while the account id still resolves', async () => {
     const { source, clock, verifier } = setup();
     await verifier.verify(profile);

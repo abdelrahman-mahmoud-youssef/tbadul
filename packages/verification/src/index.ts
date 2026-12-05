@@ -12,6 +12,11 @@ export { fetchTransport, type Transport } from './adapters/http/transport.ts';
 export type { LamatokDeps } from './adapters/lamatok/lamatok-client.ts';
 export { hikerapiSource } from './adapters/hikerapi/hikerapi-source.ts';
 export { lamatokSource } from './adapters/lamatok/lamatok-source.ts';
+export {
+  telegramClient,
+  type BotRead,
+  type TelegramClient,
+} from './adapters/telegram/telegram-client.ts';
 export { telegramSource } from './adapters/telegram/telegram-source.ts';
 export { scraperSource, type ScraperDeps } from './adapters/scraper/scraper-source.ts';
 export { sidecarSigner } from './adapters/scraper/sidecar/sidecar-signer.ts';
@@ -63,6 +68,7 @@ export type {
 export type { LikedAnswer, LikedBatch, LikedRead } from './domain/liked-batch.ts';
 export type { PerformerRecheck, PerformerVerdicts } from './domain/performer-recheck.ts';
 export { parseHandle, type Handle } from './domain/handle.ts';
+export { followsReadList } from './domain/platforms/rules.ts';
 export type { InvalidInput, InvalidInputKind } from './domain/invalid-input.ts';
 export {
   costUnits,

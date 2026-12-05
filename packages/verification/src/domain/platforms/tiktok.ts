@@ -33,4 +33,5 @@ export const tiktok: PlatformRules = {
     .trim()
     .transform(contentIdFrom)
     .pipe(z.string().regex(/^\d+$/, 'not_numeric')),
+  follows: 'list',
 };

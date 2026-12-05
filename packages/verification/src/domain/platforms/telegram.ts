@@ -25,4 +25,5 @@ export const telegram: PlatformRules = {
         .regex(/^[a-z0-9_]+$/, 'characters'),
     ),
   contentId: z.string().refine(() => false, { message: 'unsupported' }),
+  follows: 'membership',
 };

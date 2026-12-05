@@ -7,6 +7,10 @@ import { tiktok } from './tiktok.ts';
 export interface PlatformRules {
   readonly handle: z.ZodType<string, string>;
   readonly contentId: z.ZodType<string, string>;
+  readonly follows: 'list' | 'membership';
 }
 
 export const rulesFor: Readonly<Record<Platform, PlatformRules>> = { tiktok, instagram, telegram };
+
+export const followsReadList = (platform: Platform): boolean =>
+  rulesFor[platform].follows === 'list';

@@ -1,6 +1,7 @@
 import type { Currency, Ledger, Posting } from '@engagement-exchange/ledger';
 import {
   accountId,
+  followsReadList,
   parseHandle,
   type CheckOf,
   type Clock,
@@ -87,7 +88,9 @@ const readingOf = (verdict: SourceVerdict<'follows' | 'liked'>): Reading => {
   }
 };
 
-type FollowGate = { readonly count: number | undefined } | { readonly reading: Reading };
+type FollowGate =
+  | { readonly count: number | undefined; readonly depthKnown: boolean }
+  | { readonly reading: Reading };
 
 const withoutDepth = (reading: Reading): Reading =>
   reading.verdict.kind === 'not_following'
@@ -95,6 +98,7 @@ const withoutDepth = (reading: Reading): Reading =>
     : reading;
 
 const followGate = async (deps: RecheckDeps, performer: Performer): Promise<FollowGate> => {
+  if (!followsReadList(performer.platform)) return { count: undefined, depthKnown: true };
   const subject = parseHandle(performer.platform, performer.handle ?? '');
   if (!subject.ok) return { reading: unanswered };
   const profile = await deps.verifier.verify(
@@ -117,7 +121,10 @@ const followGate = async (deps: RecheckDeps, performer: Performer): Promise<Foll
   };
   switch (profile.outcome) {
     case 'verified':
-      return { count: profile.evidence.followingCount };
+      return {
+        count: profile.evidence.followingCount,
+        depthKnown: profile.evidence.followingCount !== undefined,
+      };
     case 'private':
       return { reading: { verdict: { kind: 'private' }, evidence } };
     case 'not_found':
@@ -191,7 +198,7 @@ const readAll = async (deps: RecheckDeps, holds: readonly Hold[]): Promise<reado
       };
     }
     const reading = answer(verdicts.follows[nextFollow++]);
-    return { reading: counted.count === undefined ? withoutDepth(reading) : reading, currency };
+    return { reading: counted.depthKnown ? reading : withoutDepth(reading), currency };
   });
 };
 

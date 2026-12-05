@@ -42,6 +42,7 @@ const verifyProfile = async (
   const maxAgeMs = options.maxAgeMs ?? deps.ttl.statsTtlMs;
   if (
     cached?.fetchedAt != null &&
+    maxAgeMs > 0 &&
     startedAt - cached.fetchedAt <= maxAgeMs &&
     (check.latestPost !== true || cached.evidence.latestPostAt !== undefined)
   ) {
