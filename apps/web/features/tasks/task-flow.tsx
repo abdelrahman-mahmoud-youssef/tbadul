@@ -3,6 +3,7 @@ import { ExternalLink } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { buttonVariants } from '@/components/ui/button';
 import { formatDateTime } from '@/lib/format';
+import { kindLabelOf } from '@/lib/platforms';
 import { formatMoney } from '@/lib/money';
 import { serverRequest } from '@/lib/server-api';
 import { millisecondsUntil } from '@/lib/wait';
@@ -25,12 +26,13 @@ export async function TaskFlow({ id }: { readonly id: string }) {
       ? reservation.contentUrl
       : `${profileBase[reservation.platform]}${reservation.account}`;
   const platformName = platforms(`${reservation.platform}.name`);
+  const account = `@${reservation.account ?? ''}`;
 
   return (
     <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="rounded-full bg-secondary px-3 py-1 text-sm text-secondary-foreground">
-          {vocabulary(`kinds.${reservation.kind}`)}
+          {vocabulary(`kinds.${kindLabelOf(reservation.kind, reservation.platform)}`)}
         </span>
         <span>
           {t('reward')}: <strong>{formatMoney(reservation.reward)}</strong>
@@ -40,12 +42,11 @@ export async function TaskFlow({ id }: { readonly id: string }) {
       {reservation.state === 'reserved' && (
         <>
           <p className="text-lg">
-            {reservation.kind === 'follow'
-              ? t('followInstruction', {
-                  account: `@${reservation.account ?? ''}`,
-                  platform: platformName,
-                })
-              : t('likeInstruction')}
+            {reservation.kind !== 'follow'
+              ? t('likeInstruction')
+              : reservation.platform === 'telegram'
+                ? t('joinInstruction', { account, platform: platformName })
+                : t('followInstruction', { account, platform: platformName })}
           </p>
           {link !== undefined && (
             <a

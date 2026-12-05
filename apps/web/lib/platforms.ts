@@ -1,4 +1,9 @@
-import { platform, type Features, type Platform } from '@engagement-exchange/contracts';
+import {
+  platform,
+  type Features,
+  type Platform,
+  type TargetKind,
+} from '@engagement-exchange/contracts';
 
 const allUpcoming = ['instagram', 'telegram', 'youtube', 'x'] as const;
 
@@ -11,6 +16,9 @@ export const livePlatformsFor = (features: Features | undefined): readonly Platf
 
 export const upcomingPlatformsFor = (live: readonly Platform[]): readonly UpcomingPlatform[] =>
   allUpcoming.filter((id) => !live.some((known) => known === id));
+
+export const kindLabelOf = (kind: TargetKind, platform: Platform): TargetKind | 'join' =>
+  kind === 'follow' && platform === 'telegram' ? 'join' : kind;
 
 export const platformFrom = (
   value: string | string[] | undefined,

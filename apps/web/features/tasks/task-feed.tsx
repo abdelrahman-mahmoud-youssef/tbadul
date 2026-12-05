@@ -13,6 +13,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { LocaleLink } from '@/i18n/locale-link';
 import { localizedPath } from '@/i18n/paths';
 import { formatNumber } from '@/lib/format';
+import { kindLabelOf } from '@/lib/platforms';
 import { formatMoney } from '@/lib/money';
 import { serverRequest } from '@/lib/server-api';
 import { ReserveButton } from './reserve-button';
@@ -119,7 +120,7 @@ export async function TaskFeed({ filters }: { readonly filters: FeedFilters | un
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="rounded-full bg-secondary px-3 py-1 text-sm text-secondary-foreground">
-                {vocabulary(`kinds.${task.kind}`)}
+                {vocabulary(`kinds.${kindLabelOf(task.kind, task.platform)}`)}
                 {task.platform !== 'tiktok' && ` · ${platforms(`${task.platform}.name`)}`}
               </span>
               <span className="text-muted-foreground">
