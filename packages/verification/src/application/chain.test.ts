@@ -184,7 +184,7 @@ describe('verify with not_following confirmed by a later source', () => {
   });
 
   it('asks a lone source twice on a platform that confirms with the same source', async () => {
-    let paused = 0;
+    const paused: string[] = [];
     const verdict = await verifyWith({
       sources: everyKind([fakeSource('s0', { follows: notFollowing })]),
       clock: manualClock(),
@@ -192,15 +192,15 @@ describe('verify with not_following confirmed by a later source', () => {
       pageCap: 3,
       confirmNotFollowing: true,
       confirmSameSource: new Set(['tiktok'] as const),
-      pauseBeforeConfirm: () => {
-        paused += 1;
+      pauseBeforeConfirm: (platform) => {
+        paused.push(platform);
         return Promise.resolve();
       },
     })(followsCheck);
 
     expect(verdict).toMatchObject({ outcome: 'not_following', source: 's0', confirmed: true });
     expect(verdict.attempts).toHaveLength(2);
-    expect(paused).toBe(1);
+    expect(paused).toEqual(['tiktok']);
   });
 
   it('settles not_following once a later source confirms it', async () => {

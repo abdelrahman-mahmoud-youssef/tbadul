@@ -133,6 +133,7 @@ export const worldEnv = (settings: WorldEnvSettings, overrides: Record<string, s
     VERIFICATION_SOURCE_ORDER_LIKED: 'ensemble',
     RATE_LIMIT_MAX: '1000',
     VERIFICATION_CONFIRM_DELAY_SECONDS: '0',
+    TELEGRAM_CONFIRM_DELAY_SECONDS: '0',
     AUTH_ATTEMPTS_PER_MINUTE: '1000',
     ...overrides,
   });

@@ -39,7 +39,7 @@ export interface ChainDeps {
   readonly pageCap: number;
   readonly confirmNotFollowing: boolean;
   readonly confirmNotFound?: boolean;
-  readonly pauseBeforeConfirm?: () => Promise<void>;
+  readonly pauseBeforeConfirm?: (platform: Platform) => Promise<void>;
   readonly confirmSameSource?: ReadonlySet<Platform>;
   readonly following?: FollowingCache;
 }
@@ -228,7 +228,9 @@ const verifyFollows = async (
       settled.has(index) ? [] : [{ target, index }],
     );
     if (open.length === 0) break;
-    if (round > 0 && source === rounds[round - 1]) await deps.pauseBeforeConfirm?.();
+    if (round > 0 && source === rounds[round - 1]) {
+      await deps.pauseBeforeConfirm?.(batch.performer.platform);
+    }
     const startedAt = deps.clock.now();
     const reply = await askSource(
       source,

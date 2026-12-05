@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { platforms } from './domain/platform.ts';
+import { platforms, type Platform } from './domain/platform.ts';
 import { withBudget, type BudgetReached } from './adapters/resilience/with-budget.ts';
 import { withBulkhead } from './adapters/resilience/with-bulkhead.ts';
 import { withTimeout } from './adapters/resilience/with-timeout.ts';
@@ -37,6 +37,9 @@ export const verifierConfigSchema = z.object({
   confirmNotFound: z.boolean().default(true),
   confirmSameSource: z.array(z.enum(platforms)).default([]),
   confirmDelayMs: z.number().int().nonnegative().default(0),
+  confirmDelayByPlatform: z
+    .partialRecord(z.enum(platforms), z.number().int().nonnegative())
+    .default({}),
   listCacheTtlMs: z.number().int().nonnegative().default(30_000),
   budgets: z
     .record(
@@ -88,6 +91,12 @@ const systemClock: Clock = { now: () => Date.now() };
 
 const discardingSink: MeasurementSink = { record: () => undefined };
 
+export const confirmationDelayMs = (
+  platform: Platform,
+  fallbackMs: number,
+  byPlatform: Partial<Record<Platform, number>>,
+): number => byPlatform[platform] ?? fallbackMs;
+
 export const createVerifier = (config: VerifierConfig, deps: VerifierDeps): Verifier => {
   const {
     order,
@@ -97,6 +106,7 @@ export const createVerifier = (config: VerifierConfig, deps: VerifierDeps): Veri
     confirmNotFound,
     confirmSameSource,
     confirmDelayMs,
+    confirmDelayByPlatform,
     listCacheTtlMs,
     budgets,
     concurrency,
@@ -146,12 +156,10 @@ export const createVerifier = (config: VerifierConfig, deps: VerifierDeps): Veri
     confirmNotFollowing,
     confirmNotFound,
     confirmSameSource: new Set(confirmSameSource),
-    ...(confirmDelayMs > 0 && {
-      pauseBeforeConfirm: () =>
-        new Promise<void>((resolve) => {
-          setTimeout(resolve, confirmDelayMs);
-        }),
-    }),
+    pauseBeforeConfirm: (platform: Platform) =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, confirmationDelayMs(platform, confirmDelayMs, confirmDelayByPlatform));
+      }),
     ...(listCacheTtlMs > 0 && { following: followingCache(listCacheTtlMs, clock) }),
   };
   const chain = verifyWith(chainDeps);

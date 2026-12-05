@@ -34,6 +34,7 @@ export type {
 } from './application/chain.ts';
 export type { VerifyOwnership } from './application/ownership.ts';
 export {
+  confirmationDelayMs,
   createVerifier,
   verifierConfigSchema,
   type Verifier,

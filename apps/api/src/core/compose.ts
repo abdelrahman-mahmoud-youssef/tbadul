@@ -79,6 +79,11 @@ export interface ApiParts {
 
 const pageCap = 3;
 
+export const confirmDelaysOf = (env: Env) => ({
+  confirmDelayMs: env.VERIFICATION_CONFIRM_DELAY_SECONDS * 1000,
+  confirmDelayByPlatform: { telegram: env.TELEGRAM_CONFIRM_DELAY_SECONDS * 1000 },
+});
+
 const withSource = (orders: SourceOrders, name: KnownSourceName, on: boolean): SourceOrders => {
   if (!on) return orders;
   const add = (names: readonly KnownSourceName[]) =>
@@ -201,7 +206,7 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
       confirmNotFollowing: env.VERIFICATION_CONFIRM_NOT_FOLLOWING,
       confirmNotFound: env.VERIFICATION_CONFIRM_NOT_FOUND,
       confirmSameSource: ['instagram', 'telegram'],
-      confirmDelayMs: env.VERIFICATION_CONFIRM_DELAY_SECONDS * 1000,
+      ...confirmDelaysOf(env),
       budgets: Object.fromEntries(budgets),
       concurrency: Object.fromEntries(
         [...sources.keys()].map((name) => [
