@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { createApp } from '../app.ts';
 import { randomUUID } from 'node:crypto';
 import { recheckJob, type RecheckJob } from '@engagement-exchange/exchange';
+import { pollUpdates } from '../telegram/poll-updates.ts';
+import { fakeTelegramBot } from './fake-telegram-bot.ts';
 import { createWorld, follow, promoteToAdmin, sourcesOf, unfollow, worldEnv } from './world.ts';
 
 const settings = z
@@ -58,12 +60,20 @@ const commands = {
     followerCount: z.number().int().nonnegative().optional(),
   }),
   follow: z.object({ performer: handle, target: handle }),
-  account: z.object({ handle, platform: z.enum(['tiktok', 'instagram']).optional() }),
+  account: z.object({ handle, platform: z.enum(['tiktok', 'instagram', 'telegram']).optional() }),
+  telegramStart: z.object({
+    id: z.number().int().positive(),
+    username: z.string().optional(),
+    text: z.string(),
+  }),
+  unmanaged: z.object({ handle, unmanaged: z.boolean() }),
   failing: z.object({ handle, failing: z.boolean() }),
   advance: z.object({ ms: z.number().int().positive() }),
   admin: z.object({ email: z.email() }),
   credit: z.object({ email: z.email(), amountMinor: z.coerce.bigint().positive() }),
 };
+
+const telegram = fakeTelegramBot();
 
 const shutdown = async (): Promise<void> => {
   control.close();
@@ -139,6 +149,26 @@ const routes: Record<string, (body: unknown) => unknown> = {
     });
     if (!added.ok) throw new Error(added.error.kind);
     return { handle: added.value.account.handle.value, status: added.value.status };
+  },
+  'POST /telegram/updates': async (body) => {
+    const linking = api.telegram?.linking;
+    if (linking === undefined) throw new Error('telegram is off');
+    const { id, username, text } = commands.telegramStart.parse(body);
+    if (username !== undefined) world.telegramUsers.add(username.toLowerCase());
+    const before = telegram.replies.length;
+    telegram.send({ id, ...(username !== undefined && { username }) }, text);
+    await pollUpdates({
+      bot: telegram.bot,
+      linking,
+      log: { warn: () => undefined },
+      timeoutSeconds: 0,
+    });
+    return { replies: telegram.replies.slice(before).map((reply) => reply.text) };
+  },
+  'POST /telegram/unmanaged': (body) => {
+    const { handle: channel, unmanaged } = commands.unmanaged.parse(body);
+    if (unmanaged) world.unmanagedChannels.add(channel);
+    else world.unmanagedChannels.delete(channel);
   },
   'POST /admins': (body) => promoteToAdmin(api, commands.admin.parse(body).email),
   'POST /shutdown': () => {
