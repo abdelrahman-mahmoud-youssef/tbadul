@@ -1,0 +1,86 @@
+# Phase 1: YouTube verification
+
+Subscribe-to-channel tasks on YouTube, behind `YOUTUBE_ENABLED` (off by default), with an API key only and no OAuth. This plan follows the shape of `phase-1-telegram-verification.md`. Facts were read from Google's own pages on 2026-12-06; each carries its mark.
+
+## 1. Scope
+
+- A performer links a YouTube channel by subscribing to one of our verification channels, the same follow-to-prove flow as TikTok and Instagram.
+- An advertiser creates a campaign whose target is a channel, given as `@handle` or a channel URL, resolved to its channel id.
+- A task is "subscribe to this channel". It is verified, and re-checked during the hold, with `subscriptions.list`.
+- No like tasks, no comment tasks, no OAuth, no reading of anything but public subscriptions and channel metadata.
+
+## 2. Risks and decisions
+
+**Developer policy risk, stated plainly.** YouTube's API Services Developer Policies forbid what this feature does. Section III.F.3 ("Playback Integrity"), item c: "must not offer or provide incentives, rewards, or other compensation to users for engaging with" YouTube Applications, where engaging includes subscribing. CONFIRMED, https://developers.google.com/youtube/terms/developer-policies, read 2026-12-06. Paying performers to subscribe is that. Consequences to expect if Google notices: the API key or the whole Google Cloud project is suspended, every YouTube check then answers `source_error`, holds wait and then release under the outage rule, and new YouTube tasks stop. Subscriptions bought this way may also be removed by YouTube as spam, which would reverse holds through no fault of the performer. Section III.I.2 separately forbids automating or triggering actions "without the user's prior specific and express consent"; performers subscribe by hand, so that item is not the issue. CONFIRMED, same page.
+
+**Decision D-YT1:** the code is built and stays off. Turning `YOUTUBE_ENABLED` on in production is a business decision for the client that accepts the policy risk above; it is listed in `phase-2-core-platform.md` section 17.
+
+**Decision D-YT2: subscribe tasks only.** A like cannot be verified with an API key: `videos.getRating` "Retrieves the ratings that the authorized user gave" and "Requires one of the following OAuth scopes" (CONFIRMED, https://developers.google.com/youtube/v3/docs/videos/getRating, read 2026-12-06), and there is no public list of a channel's liked videos to read. Comment tasks wait for the TikTok comment spike (group 4). So `youtube` campaigns accept `follow` targets only and the API refuses a like target with `campaign_invalid` (`follow_only`).
+
+**Decision D-YT3: a daily unit budget.** Every call this feature makes is a list call of 1 unit; the default project quota is 10,000 units a day. `YOUTUBE_DAILY_UNITS` (default 9,000) caps our spend below the project quota so a busy day stops at our cap, answers `source_error` and leaves the project usable the next day.
+
+**Decision D-YT4: public subscriptions are an eligibility rule.** A performer whose subscriptions are private cannot be verified at all, so linking checks that the channel's subscriptions are readable and refuses otherwise, with Arabic steps to make them public.
+
+## 3. API facts
+
+| Fact                                                                                                                                                                                        | Status              | Source                                                                       |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------- |
+| `subscriptions.list` takes exactly one filter: `channelId`, `id`, `mine`, `myRecentSubscribers` or `mySubscribers`                                                                          | CONFIRMED           | https://developers.google.com/youtube/v3/docs/subscriptions/list, 2026-12-06 |
+| "Requests that use `channelId` to retrieve public subscriptions don't require OAuth 2.0 authorization."                                                                                     | CONFIRMED           | same                                                                         |
+| `forChannelId`: "a comma-separated list of channel IDs. The API response includes only subscriptions matching those channels."                                                              | CONFIRMED           | same                                                                         |
+| `maxResults` is 0 to 50, default 5                                                                                                                                                          | CONFIRMED           | same                                                                         |
+| `subscriptions.list` costs 1 unit; `channels.list` costs 1 unit                                                                                                                             | CONFIRMED           | https://developers.google.com/youtube/v3/determine_quota_cost, 2026-12-06    |
+| Default quota: "10,000 units per day combined for all other endpoints" (besides 100 `search.list` and 100 `videos.insert` calls)                                                            | CONFIRMED           | same                                                                         |
+| "Daily quotas reset at midnight Pacific Time (PT)."                                                                                                                                         | CONFIRMED           | same                                                                         |
+| `quotaExceeded` (403): "The request can't be completed because you have exceeded your quota."                                                                                               | CONFIRMED           | https://developers.google.com/youtube/v3/docs/errors, 2026-12-06             |
+| `subscriptionForbidden` (403): "The requester isn't allowed to access the requested subscriptions."                                                                                         | CONFIRMED           | same                                                                         |
+| That private subscriptions answer `subscriptionForbidden`                                                                                                                                   | PARTIALLY CONFIRMED | the error text fits; the page does not say "private"; no request made        |
+| `accountClosed` and `accountSuspended` (403) and `subscriberNotFound` (404) on `subscriptions.list`                                                                                         | CONFIRMED           | same                                                                         |
+| `channels.list` filters: `forHandle` ("can optionally begin with the `@` symbol"), `forUsername`, `id`, `managedByMe`, `mine`                                                               | CONFIRMED           | https://developers.google.com/youtube/v3/docs/channels/list, 2026-12-06      |
+| Channel fields `snippet.customUrl`, `statistics.subscriberCount` (string, rounded to three significant figures), `statistics.hiddenSubscriberCount`, `statistics.videoCount` (string), `id` | CONFIRMED           | https://developers.google.com/youtube/v3/docs/channels, 2026-12-06           |
+| Channel ids start with `UC` and are 24 characters                                                                                                                                           | UNCONFIRMED         | not stated on the reference pages; seen in channel URLs                      |
+| The exact error body shape (`error.errors[].reason`)                                                                                                                                        | UNCONFIRMED         | no request made; the source reads `reason` from both known places            |
+| A subscription's `snippet.resourceId.channelId` "identifies the subscribed channel"; `snippet.channelId` is the subscriber's                                                                | CONFIRMED           | https://developers.google.com/youtube/v3/docs/subscriptions, 2026-12-06      |
+| III.F.3.c forbids incentives for subscribing                                                                                                                                                | CONFIRMED           | https://developers.google.com/youtube/terms/developer-policies, 2026-12-06   |
+
+## 4. Domain and source contract
+
+### 4.1 Value objects
+
+- `Platform` gains `youtube`. An account id is the channel id, matched exactly and never by handle.
+- A handle is `@name` or a `youtube.com/@name` link, stored lowercase, or a `youtube.com/channel/<id>` link, stored as the id with its case kept. A value that matches `UC` plus 22 of `A-Za-z0-9_-` is read as an id; a lowercased handle can never match because of the capital `UC`.
+
+### 4.2 Answers
+
+The source `youtube` (`adapters/youtube/`) answers two kinds.
+
+- **profile**: `channels.list?part=id,snippet,statistics` by `forHandle` or `id`. No item is `not_found`. The evidence carries the channel id, the subscriber count (absent when hidden) and the video count. It then asks `subscriptions.list?part=id&channelId=<id>&maxResults=1`: an answer sets `followingVisible: true`, `subscriptionForbidden` sets it to `false`, and anything else leaves it unknown. Cost: 2 units.
+- **follows**: `subscriptions.list?part=snippet&channelId=<performer>&forChannelId=<targets>&maxResults=50`, one call for up to 50 targets. A target whose channel id appears in `snippet.resourceId.channelId` is `verified`; one that does not appear is `not_following` with the list read to its end, because the filter is exact. `subscriptionForbidden` is `private`. `accountClosed`, `accountSuspended` and `subscriberNotFound` are `not_found`. `quotaExceeded`, any other 4xx or 5xx, a timeout and a body that does not parse are `source_error`, never a negative.
+
+Follows on YouTube are read by membership (`follows: 'membership'` in the platform rules), so the re-check engine reads no performer profile first, as for Telegram. `youtube` is in `confirmSameSource`, so a negative reverses a hold only after a second call agrees.
+
+## 5. Linking and eligibility
+
+The existing claim flow: the performer enters `@handle` or a channel URL, the profile check resolves the channel id, eligibility runs, a verification channel from the pool (platform `youtube`) is assigned with a baseline `not_following`, the performer subscribes and presses verify. YouTube eligibility has one rule, `following_visible` (public subscriptions); a channel without videos or subscribers is a normal viewer and is not refused. The Arabic steps for making subscriptions public are on the eligibility screen.
+
+## 6. Campaign targets
+
+Each target is resolved with the profile check to its channel id; a missing channel is refused with `account_not_found`. Like targets are refused (D-YT2).
+
+## 7. Configuration
+
+| Key                   | Default | Meaning                                                    |
+| --------------------- | ------- | ---------------------------------------------------------- |
+| `YOUTUBE_ENABLED`     | `false` | Registers the YouTube platform, the source and the screens |
+| `YOUTUBE_API_KEY`     | none    | Data API v3 key; `.env` and Railway only, never logged     |
+| `YOUTUBE_DAILY_UNITS` | 9000    | Daily unit cap for the `youtube` source (D-YT3)            |
+
+`features.youtube` is on only when the switch is set and the key is present.
+
+## 8. Tests
+
+Against a fake HTTP client: both profile filters, hidden subscriber counts, public and private subscriptions, a subscribed and an unsubscribed target in one call, every error reason above, `quotaExceeded` as `source_error`, and the key never appearing in an error. An API flow from linking through a release and a confirmed reversal, and a browser project `youtube`. The live test skips without `YOUTUBE_API_KEY`.
+
+## 9. Status
+
+Research done. Build status is recorded in `phase-2-core-platform.md` section 15.1.
