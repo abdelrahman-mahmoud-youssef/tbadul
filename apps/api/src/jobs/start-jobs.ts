@@ -3,13 +3,24 @@ import {
   startPgBossQueue,
   tickJob,
   type Exchange,
+  type JobQueue,
 } from '@engagement-exchange/exchange';
+import type { TelegramLinking } from '@engagement-exchange/social-accounts';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
 import type { Env } from '../core/config.ts';
+import { pollTimeoutSeconds, pollUpdates } from '../telegram/poll-updates.ts';
+import { telegramBot } from '../telegram/telegram-bot.ts';
 
 export interface JobLog {
   info(fields: Record<string, unknown>, message: string): void;
+  warn(fields: Record<string, unknown>, message: string): void;
   error(fields: Record<string, unknown>, message: string): void;
+}
+
+export interface JobParts {
+  readonly exchange: Exchange | undefined;
+  readonly telegram: TelegramLinking | undefined;
 }
 
 const recheckPayload = z.object({ performerPlatformAccountId: z.uuid() });
@@ -20,17 +31,13 @@ const dailyAtThree = '0 3 * * *';
 
 const reconcileJob = 'exchange-reconcile';
 
-export const startJobs = async (
-  env: Env,
-  exchange: Exchange,
-  log: JobLog,
-): Promise<() => Promise<void>> => {
-  const { queue, stop } = await startPgBossQueue(env.DATABASE_URL, {
-    localConcurrency: env.QUEUE_LOCAL_CONCURRENCY,
-    onError: (error) => {
-      log.error({ err: error }, 'job queue error');
-    },
-  });
+const telegramPollJob = 'telegram-poll';
+
+const pollWindowMs = 50_000;
+
+const pollBackoffMs = 5_000;
+
+const startExchangeJobs = async (queue: JobQueue, exchange: Exchange, log: JobLog) => {
   await queue.work(recheckJob, async (job) => {
     const { performerPlatformAccountId } = recheckPayload.parse(job.payload);
     const summary = await exchange.holds.recheckPerformer(performerPlatformAccountId);
@@ -49,5 +56,48 @@ export const startJobs = async (
   await queue.schedule(tickJob, everyMinute);
   await queue.schedule(reconcileJob, dailyAtThree);
   await queue.enqueue(reconcileJob, {});
-  return stop;
+};
+
+const startTelegramPolling = async (
+  env: Env,
+  queue: JobQueue,
+  linking: TelegramLinking,
+  log: JobLog,
+  stopping: () => boolean,
+) => {
+  const bot = telegramBot({
+    token: env.TELEGRAM_BOT_TOKEN ?? '',
+    timeoutMs: env.OUTBOUND_TIMEOUT_MS,
+  });
+  await queue.work(telegramPollJob, async () => {
+    const until = Date.now() + pollWindowMs;
+    while (Date.now() < until && !stopping()) {
+      const read = await pollUpdates({ bot, linking, log, timeoutSeconds: pollTimeoutSeconds });
+      if (!read) await sleep(pollBackoffMs);
+    }
+  });
+  await queue.schedule(telegramPollJob, everyMinute);
+  await queue.enqueue(telegramPollJob, {});
+};
+
+export const startJobs = async (
+  env: Env,
+  parts: JobParts,
+  log: JobLog,
+): Promise<() => Promise<void>> => {
+  const { queue, stop } = await startPgBossQueue(env.DATABASE_URL, {
+    localConcurrency: env.QUEUE_LOCAL_CONCURRENCY,
+    onError: (error) => {
+      log.error({ err: error }, 'job queue error');
+    },
+  });
+  let stopped = false;
+  if (parts.exchange !== undefined) await startExchangeJobs(queue, parts.exchange, log);
+  if (parts.telegram !== undefined) {
+    await startTelegramPolling(env, queue, parts.telegram, log, () => stopped);
+  }
+  return () => {
+    stopped = true;
+    return stop();
+  };
 };

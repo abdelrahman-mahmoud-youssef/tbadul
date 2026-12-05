@@ -189,6 +189,8 @@ describe.skipIf(databaseUrl === null)('database schema', () => {
         'strikes',
         'task_checks',
         'task_exclusions',
+        'telegram_link_codes',
+        'telegram_poll_offsets',
         'verification_accounts',
         'verification_checks',
         'withdrawal_freezes',

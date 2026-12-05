@@ -101,7 +101,7 @@ const findClaims = async (
 const findClaim = async (db: Executor, where: SQL | undefined): Promise<AccountClaim | undefined> =>
   (await findClaims(db, where, [], 1))[0];
 
-const countHeld = async (
+export const countHeld = async (
   db: Executor,
   user: UserId,
   platform: Platform,
@@ -125,6 +125,12 @@ const countHeld = async (
     ),
   );
   return links + open;
+};
+
+export const lockHeld = async (tx: Transaction, user: UserId, platform: Platform) => {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${user}::text || ':' || ${platform}::text, 0))`,
+  );
 };
 
 const appendAttempts = async (tx: Transaction, claim: AccountClaim, stored: number) => {
@@ -227,9 +233,7 @@ export const drizzleClaimRepository = (db: Database): AccountClaimRepository => 
   create: async (claim, { maxHeld, now }) => {
     try {
       return await db.transaction(async (tx): Promise<Result<AccountClaim, CreateClaimError>> => {
-        await tx.execute(
-          sql`select pg_advisory_xact_lock(hashtextextended(${claim.userId}::text || ':' || ${claim.platform}::text, 0))`,
-        );
+        await lockHeld(tx, claim.userId, claim.platform);
         if ((await countHeld(tx, claim.userId, claim.platform, now)) >= maxHeld) {
           return err('limit_reached');
         }

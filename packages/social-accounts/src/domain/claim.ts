@@ -93,6 +93,11 @@ export const awaitingFollow = (
   state: 'awaiting_follow',
 });
 
+export const verifiedByBot = (draft: ClaimDraft): AccountClaim => ({
+  ...base(draft),
+  state: 'verified',
+});
+
 export const isExpired = (claim: AccountClaim, now: number): boolean => now >= claim.expiresAt;
 
 export const verifyWaitMs = (claim: AccountClaim, now: number): number =>

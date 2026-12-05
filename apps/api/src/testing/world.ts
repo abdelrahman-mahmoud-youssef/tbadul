@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { auth_users } from '@engagement-exchange/db';
 import {
   accountId,
@@ -29,6 +29,8 @@ export interface Profile {
 export interface World {
   readonly clock: ManualClock;
   readonly profiles: Map<string, Profile>;
+  readonly telegramUsers: Set<string>;
+  readonly unmanagedChannels: Set<string>;
   readonly following: Map<string, Set<string>>;
   readonly followsEveryone: Set<string>;
   readonly failing: Set<string>;
@@ -43,6 +45,8 @@ export const idOf = (handle: string): AccountId => accountId('tiktok', `id-${han
 export const createWorld = (startsAt = Date.UTC(2026, 10, 7)): World => ({
   clock: manualClock(startsAt),
   profiles: new Map(),
+  telegramUsers: new Set(),
+  unmanagedChannels: new Set(),
   following: new Map(),
   followsEveryone: new Set(),
   failing: new Set(),
@@ -107,12 +111,75 @@ const profileIn =
     });
   };
 
+const chatIdOf = (handle: string): string =>
+  `-100${String(createHash('sha256').update(handle).digest().readUInt32BE(0))}`;
+
+const unreachable = {
+  outcome: 'source_error',
+  error: { kind: 'network', message: 'unreachable' },
+} as const;
+
+const telegramProfile =
+  (world: World): Extract<FakeAnswers['profile'], (...args: never[]) => unknown> =>
+  (check) => {
+    const channel = check.subject.value;
+    if (world.failing.has(channel)) return Promise.resolve(unreachable);
+    if (world.telegramUsers.has(channel) || world.profiles.get(channel)?.missing === true) {
+      return Promise.resolve({ outcome: 'not_found', cost: { unit: 'request', amount: 1 } });
+    }
+    const id = chatIdOf(channel);
+    return Promise.resolve({
+      outcome: 'verified',
+      evidence: {
+        accountId: accountId('telegram', id, id),
+        bio: '',
+        isPrivate: false,
+        managedByUs: !world.unmanagedChannels.has(channel),
+      },
+      cost: { unit: 'request', amount: 3 },
+    });
+  };
+
+const telegramMembers =
+  (world: World): FollowsHandler =>
+  (check) => {
+    const performer = check.performer.value;
+    if (world.failing.has(performer)) return Promise.resolve(unreachable);
+    if (check.performerId?.numericId === undefined) {
+      return Promise.resolve({
+        outcome: 'source_error',
+        error: { kind: 'unsupported', message: 'telegram checks members by numeric id' },
+      });
+    }
+    const joined = world.following.get(performer) ?? new Set<string>();
+    return Promise.resolve({
+      answers: check.targets.map(({ target, targetId }) =>
+        targetId.numericId === undefined
+          ? { outcome: 'source_error', error: { kind: 'unsupported', message: 'no chat id' } }
+          : {
+              outcome: joined.has(target.value) ? 'verified' : 'not_following',
+              evidence: { pagesRead: 1, listExhausted: true, entriesRead: 1 },
+              cost: { unit: 'request', amount: 1 },
+            },
+      ),
+      listed: [],
+    });
+  };
+
 export const sourcesOf = (world: World): AssembledSources => {
   const follows = followsIn(world);
   return new Map<KnownSourceName, ReturnType<typeof fakeSource>>([
     ['ensemble', fakeSource('ensemble', { profile: profileIn(world, 'units'), follows })],
     ['scraptik', fakeSource('scraptik', { follows })],
     ['hiker', fakeSource('hiker', { profile: profileIn(world, 'request'), follows }, 'instagram')],
+    [
+      'telegram',
+      fakeSource(
+        'telegram',
+        { profile: telegramProfile(world), follows: telegramMembers(world) },
+        'telegram',
+      ),
+    ],
   ]);
 };
 

@@ -2,11 +2,15 @@ import type { Platform } from '@engagement-exchange/contracts';
 import { createDatabase, type DatabaseClient } from '@engagement-exchange/db';
 import {
   createSocialAccounts,
+  createTelegramLinking,
   createVerificationAccounts,
   drizzleVerificationAccountPool,
   drizzleClaimRepository,
+  drizzleTelegramLinks,
+  randomCodes,
   uuidIds,
   type SocialAccounts,
+  type TelegramLinking,
   type VerificationAccounts,
 } from '@engagement-exchange/social-accounts';
 import {
@@ -53,6 +57,7 @@ export interface Api {
   readonly auth: Auth;
   readonly socialAccounts: SocialAccounts;
   readonly verificationAccounts: VerificationAccounts;
+  readonly telegram: TelegramParts | undefined;
   readonly fallbacks: FallbackCounter;
   readonly sources: SourcePlan;
   readonly exchange: Exchange | undefined;
@@ -70,6 +75,11 @@ export interface Features {
   readonly landing: boolean;
   readonly instagram: boolean;
   readonly telegram: boolean;
+}
+
+export interface TelegramParts {
+  readonly linking: TelegramLinking;
+  readonly botUsername: string;
 }
 
 export interface ApiParts {
@@ -181,6 +191,20 @@ const checkLogSink = (database: DatabaseClient, env: Env, warn: Warn): Measureme
   };
 };
 
+const featuresOf = (env: Env, exchange: boolean): Features => ({
+  withdrawals: exchange && env.WITHDRAWALS_ENABLED,
+  notifications: exchange && env.NOTIFICATIONS_ENABLED,
+  feedFilters: exchange && env.FEED_FILTERS_ENABLED,
+  campaignAnalytics: exchange && env.CAMPAIGN_ANALYTICS_ENABLED,
+  settings: env.SETTINGS_ENABLED,
+  landing: env.LANDING_SECTIONS_ENABLED,
+  instagram: env.INSTAGRAM_ENABLED && env.HIKERAPI_ACCESS_KEY !== undefined,
+  telegram:
+    env.TELEGRAM_ENABLED &&
+    env.TELEGRAM_BOT_TOKEN !== undefined &&
+    env.TELEGRAM_BOT_USERNAME !== undefined,
+});
+
 export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<Api, string> => {
   const sources = parts.sources ?? assembled(env);
   const planned = planSourceOrders(
@@ -227,11 +251,13 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
     },
   );
   const pool = drizzleVerificationAccountPool(database.db);
+  const claims = drizzleClaimRepository(database.db);
   const exchange = composeExchange(env, {
     db: database.db,
     verifier,
     clock: clock ?? { now: () => Date.now() },
   });
+  const features = featuresOf(env, exchange !== undefined);
   return ok({
     database,
     auth: createAuth(database.db, {
@@ -243,7 +269,7 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
       { eligibility: {}, cooldown: {} },
       {
         verifier,
-        repository: drizzleClaimRepository(database.db),
+        repository: claims,
         pool,
         ids: uuidIds,
         ...(exchange !== undefined && { openWork: exchange.openWork }),
@@ -255,22 +281,26 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
       accounts: pool,
       ...(clock !== undefined && { clock }),
     }),
+    telegram:
+      features.telegram && env.TELEGRAM_BOT_USERNAME !== undefined
+        ? {
+            botUsername: env.TELEGRAM_BOT_USERNAME,
+            linking: createTelegramLinking(
+              { eligibility: {}, cooldown: {} },
+              {
+                links: drizzleTelegramLinks(database.db),
+                repository: claims,
+                codes: randomCodes,
+                ids: uuidIds,
+                ...(clock !== undefined && { clock }),
+              },
+            ),
+          }
+        : undefined,
     fallbacks,
     sources: { configured: [...sources.keys()], leftOut, orders },
     exchange,
-    features: {
-      withdrawals: exchange !== undefined && env.WITHDRAWALS_ENABLED,
-      notifications: exchange !== undefined && env.NOTIFICATIONS_ENABLED,
-      feedFilters: exchange !== undefined && env.FEED_FILTERS_ENABLED,
-      campaignAnalytics: exchange !== undefined && env.CAMPAIGN_ANALYTICS_ENABLED,
-      settings: env.SETTINGS_ENABLED,
-      landing: env.LANDING_SECTIONS_ENABLED,
-      instagram: env.INSTAGRAM_ENABLED && env.HIKERAPI_ACCESS_KEY !== undefined,
-      telegram:
-        env.TELEGRAM_ENABLED &&
-        env.TELEGRAM_BOT_TOKEN !== undefined &&
-        env.TELEGRAM_BOT_USERNAME !== undefined,
-    },
+    features,
     budgets,
     spend,
   });

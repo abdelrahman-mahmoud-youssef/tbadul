@@ -46,3 +46,9 @@ export type PlatformAccounts = z.infer<typeof platformAccounts>;
 
 export const linkedAccountsResponse = z.object({ platforms: z.array(platformAccounts) });
 export type LinkedAccountsResponse = z.infer<typeof linkedAccountsResponse>;
+
+export const telegramLink = z.object({ url: z.url(), expiresAt: isoTime });
+export type TelegramLink = z.infer<typeof telegramLink>;
+
+export const telegramLinkResponse = z.object({ link: telegramLink.nullable() });
+export type TelegramLinkResponse = z.infer<typeof telegramLinkResponse>;

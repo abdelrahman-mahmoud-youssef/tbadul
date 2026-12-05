@@ -148,6 +148,13 @@
       "when": 1796497185008,
       "tag": "0020_telegram_platform",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796508914051,
+      "tag": "0021_telegram_linking",
+      "breakpoints": true
     }
   ]
 }

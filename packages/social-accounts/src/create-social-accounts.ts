@@ -29,9 +29,11 @@ import {
   type ListVerificationAccounts,
   type SetVerificationAccountActive,
 } from './application/verification-accounts.ts';
+import { telegramLinkingWith, type TelegramLinking } from './application/telegram-linking.ts';
 import type { AccountClaimRepository } from './ports/account-claim-repository.ts';
 import type { IdGenerator } from './ports/id-generator.ts';
 import type { OpenTaskWork } from './ports/open-task-work.ts';
+import type { CodeGenerator, TelegramLinks } from './ports/telegram-links.ts';
 import type { VerificationAccountAdmin } from './ports/verification-account-admin.ts';
 import type { VerificationAccountPool } from './ports/verification-account-pool.ts';
 
@@ -134,4 +136,27 @@ export const createVerificationAccounts = (
     listVerificationAccounts: listVerificationAccountsWith(useCaseDeps),
     setVerificationAccountActive: setVerificationAccountActiveWith(useCaseDeps),
   };
+};
+
+export interface TelegramLinkingDeps {
+  readonly links: TelegramLinks;
+  readonly repository: AccountClaimRepository;
+  readonly codes: CodeGenerator;
+  readonly ids: IdGenerator;
+  readonly clock?: Clock;
+}
+
+export const createTelegramLinking = (
+  config: SocialAccountsConfig,
+  deps: TelegramLinkingDeps,
+): TelegramLinking => {
+  const policy = socialAccountsConfigSchema.parse(config);
+  return telegramLinkingWith({
+    ...deps,
+    clock: deps.clock ?? systemClock,
+    policy: {
+      claimTtlMs: policy.claimTtlMs,
+      maxAccountsPerPlatform: policy.maxAccountsPerPlatform,
+    },
+  });
 };

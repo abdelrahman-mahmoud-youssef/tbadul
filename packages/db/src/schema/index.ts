@@ -8,5 +8,6 @@ export * from './notifications.ts';
 export * from './payments.ts';
 export * from './platform.ts';
 export * from './platform-accounts.ts';
+export * from './telegram.ts';
 export * from './trust.ts';
 export * from './verification.ts';

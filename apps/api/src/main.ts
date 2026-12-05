@@ -29,17 +29,24 @@ if (refusal !== undefined) {
   process.exit(64);
 }
 
-if (api.exchange !== undefined) {
+if (api.exchange !== undefined || api.telegram !== undefined) {
   const fastify = app.getHttpAdapter().getInstance();
   const jobLog = {
     info: (fields: Record<string, unknown>, message: string) => {
       fastify.log.info(fields, message);
     },
+    warn: (fields: Record<string, unknown>, message: string) => {
+      fastify.log.warn(fields, message);
+    },
     error: (fields: Record<string, unknown>, message: string) => {
       fastify.log.error(fields, message);
     },
   };
-  await startJobs(env.data, api.exchange, jobLog).then(
+  await startJobs(
+    env.data,
+    { exchange: api.exchange, telegram: api.telegram?.linking },
+    jobLog,
+  ).then(
     (stopJobs) => {
       for (const signal of ['SIGTERM', 'SIGINT'] as const) {
         process.once(signal, () => {
