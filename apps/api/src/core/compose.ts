@@ -1,3 +1,4 @@
+import type { Platform } from '@engagement-exchange/contracts';
 import { createDatabase, type DatabaseClient } from '@engagement-exchange/db';
 import {
   createSocialAccounts,
@@ -68,6 +69,7 @@ export interface Features {
   readonly settings: boolean;
   readonly landing: boolean;
   readonly instagram: boolean;
+  readonly telegram: boolean;
 }
 
 export interface ApiParts {
@@ -190,7 +192,7 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
       pageCap,
       confirmNotFollowing: env.VERIFICATION_CONFIRM_NOT_FOLLOWING,
       confirmNotFound: env.VERIFICATION_CONFIRM_NOT_FOUND,
-      confirmSameSource: ['instagram'],
+      confirmSameSource: ['instagram', 'telegram'],
       confirmDelayMs: env.VERIFICATION_CONFIRM_DELAY_SECONDS * 1000,
       budgets: Object.fromEntries(budgets),
       concurrency: Object.fromEntries(
@@ -251,14 +253,21 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
       settings: env.SETTINGS_ENABLED,
       landing: env.LANDING_SECTIONS_ENABLED,
       instagram: env.INSTAGRAM_ENABLED && env.HIKERAPI_ACCESS_KEY !== undefined,
+      telegram:
+        env.TELEGRAM_ENABLED &&
+        env.TELEGRAM_BOT_TOKEN !== undefined &&
+        env.TELEGRAM_BOT_USERNAME !== undefined,
     },
     budgets,
     spend,
   });
 };
 
-export const requirePlatform = (features: Features, platform: string): void => {
-  if (platform === 'instagram' && !features.instagram) {
+export const platformLive = (features: Features, platform: Platform): boolean =>
+  platform === 'tiktok' || features[platform];
+
+export const requirePlatform = (features: Features, platform: Platform): void => {
+  if (!platformLive(features, platform)) {
     throw new ApiError({ code: 'platform_unavailable' });
   }
 };

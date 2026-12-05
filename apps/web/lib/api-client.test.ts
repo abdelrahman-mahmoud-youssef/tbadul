@@ -28,6 +28,7 @@ const me = {
     settings: false,
     landing: false,
     instagram: false,
+    telegram: false,
   },
 };
 

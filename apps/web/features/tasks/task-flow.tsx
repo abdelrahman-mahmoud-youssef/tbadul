@@ -18,6 +18,7 @@ export async function TaskFlow({ id }: { readonly id: string }) {
   const profileBase = {
     tiktok: 'https://www.tiktok.com/@',
     instagram: 'https://www.instagram.com/',
+    telegram: 'https://t.me/',
   } as const;
   const link =
     reservation.account === undefined

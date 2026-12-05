@@ -1,9 +1,10 @@
-import { siInstagram, siTiktok, siX, siYoutube, type SimpleIcon } from 'simple-icons';
+import { siInstagram, siTelegram, siTiktok, siX, siYoutube, type SimpleIcon } from 'simple-icons';
 import type { PlatformId } from '@/lib/platforms';
 
 const brands: Record<PlatformId, SimpleIcon> = {
   tiktok: siTiktok,
   instagram: siInstagram,
+  telegram: siTelegram,
   youtube: siYoutube,
   x: siX,
 };

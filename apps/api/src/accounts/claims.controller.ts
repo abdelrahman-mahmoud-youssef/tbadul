@@ -22,7 +22,7 @@ import {
   SerializeOptions,
 } from '@nestjs/common';
 import { Caller, type Principal } from '../auth/session.ts';
-import { requirePlatform, type Api } from '../core/compose.ts';
+import { platformLive, requirePlatform, type Api } from '../core/compose.ts';
 import { API } from '../core/tokens.ts';
 import { ApiError, claimFailure, iso } from '../http/errors.ts';
 import { RateLimited } from '../http/rate-limit.ts';
@@ -45,7 +45,7 @@ export class ClaimsController {
     const platforms = await this.social.listLinkedAccounts({ userId: caller.userId });
     return {
       platforms: platforms
-        .filter((entry) => entry.platform !== 'instagram' || this.features.instagram)
+        .filter((entry) => platformLive(this.features, entry.platform))
         .map(presentPlatformAccounts),
     };
   }

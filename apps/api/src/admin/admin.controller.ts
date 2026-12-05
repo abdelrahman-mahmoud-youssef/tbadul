@@ -32,7 +32,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { AdminGuard } from '../auth/session.ts';
-import { requirePlatform, type Api } from '../core/compose.ts';
+import { platformLive, requirePlatform, type Api } from '../core/compose.ts';
 import { API } from '../core/tokens.ts';
 import { ApiError } from '../http/errors.ts';
 
@@ -76,7 +76,7 @@ export class AdminController {
     return {
       pools: await Promise.all(
         platforms
-          .filter((name) => name !== 'instagram' || this.features.instagram)
+          .filter((name) => platformLive(this.features, name))
           .map(async (name) => ({
             platform: name,
             accounts: (await this.accounts.listVerificationAccounts({ platform: name })).map(

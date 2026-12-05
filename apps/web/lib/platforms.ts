@@ -1,13 +1,13 @@
 import { platform, type Features, type Platform } from '@engagement-exchange/contracts';
 
-const allUpcoming = ['instagram', 'youtube', 'x'] as const;
+const allUpcoming = ['instagram', 'telegram', 'youtube', 'x'] as const;
 
 export type UpcomingPlatform = (typeof allUpcoming)[number];
 
 export type PlatformId = Platform | UpcomingPlatform;
 
 export const livePlatformsFor = (features: Features | undefined): readonly Platform[] =>
-  platform.options.filter((id) => id !== 'instagram' || features?.instagram === true);
+  platform.options.filter((id) => id === 'tiktok' || features?.[id] === true);
 
 export const upcomingPlatformsFor = (live: readonly Platform[]): readonly UpcomingPlatform[] =>
   allUpcoming.filter((id) => !live.some((known) => known === id));
