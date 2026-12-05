@@ -63,10 +63,9 @@ The two ways are "mutually exclusive" `[docs]` (https://core.telegram.org/bots/a
 
 ## 6. Linking
 
-1. The user picks Telegram on `/accounts/link`. The API creates a claim with a one-time code, expiring like other claims (`CLAIM_TTL`), and shows `t.me/<bot>?start=<code>`.
-2. The user presses Start. The poller reads `/start <code>`, finds the open claim by code, and records `from.id` (numeric) and `from.username` (display only).
-3. The claim is verified when the numeric id is recorded. If the numeric id is already linked to another person, the claim fails with `account_owned_elsewhere`, matching by id only.
-4. The bot replies once, in Arabic, that the account is linked. That is a private chat reply, within the one-per-second rule.
+1. The user picks Telegram on `/accounts/link` and asks for a link. The API writes a row in `telegram_link_codes` (a random base64url code of 32 characters, the user, `expires_at` at the claim time to live) and shows `t.me/<TELEGRAM_BOT_USERNAME>?start=<code>`. Asking again returns the open code instead of a new one.
+2. The user presses Start. The poller reads `/start <code>` from a private chat. In one transaction it moves the stored offset past the update, locks the code row, refuses a used or expired code, finds or creates the `platform_accounts` row for the numeric `from.id` (both `external_id` and `numeric_id`; the handle is `from.username`, or the id when there is none), refuses an id actively linked to another person (`account_owned_elsewhere`, by id only), enforces the per-platform account limit, inserts the claim already `verified` with the link, and marks the code used.
+3. After the commit the bot replies once, in Arabic. A bare `/start` gets the instructions; any other message, group chat or bot sender is skipped without a reply. The replies live in `apps/api/src/telegram/messages/ar.json`, because the web app owns `apps/web/messages/ar.json` and the API cannot read it.
 
 ## 7. Campaign targets
 
@@ -112,14 +111,16 @@ Live tests are skipped unless the name `TELEGRAM_BOT_TOKEN` is present; the valu
 
 ## 11. Status
 
-The research above is done.
+Built, behind `TELEGRAM_ENABLED` (`features.telegram` also needs `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME`):
 
-Built so far: the platform plumbing, the `getChatMember` source with tests against a fake Bot API, the bot-administrator check on campaign targets, and a live test that skips without the token. Not built yet: deep-link linking, the poller and its offset table, the link screen, and the browser project.
+- the platform plumbing (migration `0020`), the `getChatMember` source, the bot-administrator check on campaign targets and same-source confirmation with `TELEGRAM_CONFIRM_DELAY_SECONDS`;
+- linking by deep link as in section 6 (migration `0021`: `telegram_link_codes` and the one-row `telegram_poll_offsets`; `POST` and `GET /api/telegram/link`);
+- the poller: the pg-boss job `telegram-poll`, scheduled every minute with the `stately` policy, so one run is active across replicas; each run long-polls `getUpdates` (`timeout` 25, request timeout 25 s plus `OUTBOUND_TIMEOUT_MS`) for about 50 s and waits 5 s after a failed read. The queue starts when the exchange or Telegram is on;
+- the re-check engine no longer reads a performer profile for platforms whose follows are read by membership (`followsReadList` in the platform rules). Before this, a Telegram hold would have been reversed as `account_gone`, because `getChat` cannot read a user;
+- the target check reads the bot's admin status live (`maxAgeMs: 0`), because the profile cache does not keep `managedByUs`;
+- screens: the Telegram branch of `/accounts/link` (a server action, no client script of its own) and join labels on the feed card and the task page;
+- tests: the Bot API adapter against a fake HTTP client (offset and timeout parameters, 409 and 429 as errors, the token absent from errors), linking on PostgreSQL (one code per user, numeric id, the username fallback, used, expired and unknown codes, an id owned elsewhere, the account limit, the offset never moving back), an API flow from linking through a release and a confirmed reversal, and the browser project `telegram` in `playwright.platforms.config.ts` with axe, screenshots and the 150 KB budget.
 
-`TELEGRAM_CONFIRM_DELAY_SECONDS` is wired: the verifier takes `confirmDelayByPlatform`, the API gives Telegram its own delay (`confirmDelaysOf`), and TikTok and Instagram keep `VERIFICATION_CONFIRM_DELAY_SECONDS`.
+No request has been made to the Bot API: there is no token. The live test skips without `TELEGRAM_BOT_TOKEN`.
 
-Linking design for the next session, chosen so the claim model does not change (a claim needs an account id and a platform account at creation, and Telegram learns the id only at `/start`):
-
-1. Starting a Telegram link writes a row in a new `telegram_link_codes` table (code, user id, expires at the claim TTL, used at), and the screen shows `t.me/<TELEGRAM_BOT_USERNAME>?start=<code>`.
-2. The poller reads `/start <code>`; for an unused, unexpired code it finds or creates the `platform_accounts` row for `from.id` (handle from `from.username`, or the id when there is none), refuses an id linked to another person (`account_owned_elsewhere`), then creates the claim and verifies it in the same transaction, marks the code used, and replies once in Arabic.
-3. The poller is a pg-boss singleton started only when `features.telegram` is on; its offset lives in a one-row `telegram_poll_offsets` table. Nothing in this plan is built yet; see the build status in `phase-2-core-platform.md` section 15.1.
+Operations: `getUpdates` answers 409 while a webhook is set or another process polls with the same token, so the production token must never be used by a local or staging process. Unverified until a token exists: the exact 429 body, a rate limit for `getChatMember`, and the reply text rendering in the Telegram clients.
