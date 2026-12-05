@@ -21,9 +21,11 @@ export async function NotificationBell() {
   return (
     <LocaleLink
       href="/notifications"
-      aria-label={unread === 0 ? t('bell') : t('bellUnread', { count: unread })}
       className={`${buttonVariants({ variant: 'ghost', size: 'icon' })} relative`}
     >
+      <span className="sr-only">
+        {unread === 0 ? t('bell') : t('bellUnread', { count: unread })}
+      </span>
       <Bell aria-hidden="true" />
       {unread > 0 && (
         <span
