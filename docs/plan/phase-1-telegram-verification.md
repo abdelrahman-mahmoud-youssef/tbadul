@@ -114,4 +114,12 @@ Live tests are skipped unless the name `TELEGRAM_BOT_TOKEN` is present; the valu
 
 The research above is done.
 
-Built so far: the platform plumbing, the `getChatMember` source with tests against a fake Bot API, the bot-administrator check on campaign targets, and a live test that skips without the token. Not built yet: deep-link linking, the poller and its offset table, the link screen, and the browser project. Nothing in this plan is built yet; see the build status in `phase-2-core-platform.md` section 15.1.
+Built so far: the platform plumbing, the `getChatMember` source with tests against a fake Bot API, the bot-administrator check on campaign targets, and a live test that skips without the token. Not built yet: deep-link linking, the poller and its offset table, the link screen, and the browser project.
+
+`TELEGRAM_CONFIRM_DELAY_SECONDS` is wired: the verifier takes `confirmDelayByPlatform`, the API gives Telegram its own delay (`confirmDelaysOf`), and TikTok and Instagram keep `VERIFICATION_CONFIRM_DELAY_SECONDS`.
+
+Linking design for the next session, chosen so the claim model does not change (a claim needs an account id and a platform account at creation, and Telegram learns the id only at `/start`):
+
+1. Starting a Telegram link writes a row in a new `telegram_link_codes` table (code, user id, expires at the claim TTL, used at), and the screen shows `t.me/<TELEGRAM_BOT_USERNAME>?start=<code>`.
+2. The poller reads `/start <code>`; for an unused, unexpired code it finds or creates the `platform_accounts` row for `from.id` (handle from `from.username`, or the id when there is none), refuses an id linked to another person (`account_owned_elsewhere`), then creates the claim and verifies it in the same transaction, marks the code used, and replies once in Arabic.
+3. The poller is a pg-boss singleton started only when `features.telegram` is on; its offset lives in a one-row `telegram_poll_offsets` table. Nothing in this plan is built yet; see the build status in `phase-2-core-platform.md` section 15.1.
