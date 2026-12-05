@@ -51,6 +51,12 @@ const resolveOne = async (
   const profile = await deps.verifier.verify({ kind: 'profile', subject: handle.value });
   switch (profile.outcome) {
     case 'verified':
+      if (handle.value.platform === 'telegram' && profile.evidence.managedByUs !== true) {
+        return err({
+          kind: 'invalid',
+          issues: [`targets.${String(index)}.telegram_bot_not_admin`],
+        });
+      }
       return ok({
         ...priced,
         kind: 'follow',

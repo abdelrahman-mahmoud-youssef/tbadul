@@ -26,8 +26,10 @@ interface CampaignFormProps {
   readonly platform: Platform;
 }
 
-const knownError = (value: string | undefined): ErrorCode | 'invalid_reward' | undefined => {
-  if (value === 'invalid_reward') return value;
+const knownError = (
+  value: string | undefined,
+): ErrorCode | 'invalid_reward' | 'telegram_bot_not_admin' | undefined => {
+  if (value === 'invalid_reward' || value === 'telegram_bot_not_admin') return value;
   const parsed = errorCode.safeParse(value);
   return parsed.success ? parsed.data : undefined;
 };
@@ -182,7 +184,11 @@ export async function CampaignForm({ targets, error, platform }: CampaignFormPro
 
       {failure !== undefined && (
         <p role="alert" className="text-destructive">
-          {failure === 'invalid_reward' ? t('invalidReward') : errors(failure)}
+          {failure === 'invalid_reward'
+            ? t('invalidReward')
+            : failure === 'telegram_bot_not_admin'
+              ? t('telegramBotNotAdmin')
+              : errors(failure)}
         </p>
       )}
       <button type="submit" className={buttonVariants({ size: 'lg' })}>

@@ -28,7 +28,7 @@ export async function createCampaign(form: FormData): Promise<never> {
   const count = Math.min(Math.max(Number.parseInt(formText(form, 'targets'), 10) || 1, 1), 5);
   const chosen = platform.safeParse(formText(form, 'platform'));
   const on = chosen.success ? chosen.data : 'tiktok';
-  let failure: ErrorCode | 'invalid_reward';
+  let failure: ErrorCode | 'invalid_reward' | 'telegram_bot_not_admin';
   try {
     const targets = targetsOf(form, count);
     if (targets.some((target) => target.rewardMinor === 'invalid')) {
@@ -42,7 +42,11 @@ export async function createCampaign(form: FormData): Promise<never> {
     }
   } catch (error) {
     if (!(error instanceof ApiRequestError)) throw error;
-    failure = error.error.code;
+    failure =
+      error.error.code === 'campaign_invalid' &&
+      error.error.details.issues.some((issue) => issue.endsWith('telegram_bot_not_admin'))
+        ? 'telegram_bot_not_admin'
+        : error.error.code;
   }
   return redirect(
     localizedPath(
