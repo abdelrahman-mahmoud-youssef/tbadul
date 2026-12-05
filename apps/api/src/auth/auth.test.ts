@@ -96,7 +96,7 @@ describe.skipIf(databaseUrl === null)('sessions', () => {
         status: 'ok',
         database: 'up',
         sources: {
-          configured: ['ensemble', 'scraptik'],
+          configured: ['ensemble', 'scraptik', 'hiker'],
           leftOut: [],
           orders: {
             profile: ['ensemble'],
