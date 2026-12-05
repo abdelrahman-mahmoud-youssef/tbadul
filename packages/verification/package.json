@@ -18,7 +18,9 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests --exclude \"**/*.live.test.ts\"",
-    "test:live": "node --env-file-if-exists=../../.env node_modules/vitest/vitest.mjs run --passWithNoTests .live.test."
+    "test:live": "node --env-file-if-exists=../../.env node_modules/vitest/vitest.mjs run --passWithNoTests .live.test.",
+    "test:live:list": "node node_modules/vitest/vitest.mjs list --filesOnly",
+    "test:live:one": "node --env-file-if-exists=../../.env node_modules/vitest/vitest.mjs run"
   },
   "dependencies": {
     "@engagement-exchange/db": "workspace:*",
