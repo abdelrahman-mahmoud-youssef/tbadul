@@ -15,7 +15,7 @@ Subscribe-to-channel tasks on YouTube, behind `YOUTUBE_ENABLED` (off by default)
 
 **Decision D-YT1:** the code is built and stays off. Turning `YOUTUBE_ENABLED` on in production is a business decision for the client that accepts the policy risk above; it is listed in `phase-2-core-platform.md` section 17.
 
-**Decision D-YT2: subscribe tasks only.** A like cannot be verified with an API key: `videos.getRating` "Retrieves the ratings that the authorized user gave" and "Requires one of the following OAuth scopes" (CONFIRMED, https://developers.google.com/youtube/v3/docs/videos/getRating, read 2026-12-06), and there is no public list of a channel's liked videos to read. Comment tasks wait for the TikTok comment spike (group 4). So `youtube` campaigns accept `follow` targets only and the API refuses a like target with `campaign_invalid` (`follow_only`).
+**Decision D-YT2: subscribe tasks only.** A like cannot be verified with an API key: `videos.getRating` "Retrieves the ratings that the authorized user gave" and "Requires one of the following OAuth scopes" (CONFIRMED, https://developers.google.com/youtube/v3/docs/videos/getRating, read 2026-12-06), and no key-only way to read another user's like was found (UNCONFIRMED: only `videos.getRating` was checked). Comment tasks wait for the TikTok comment spike (group 4). So `youtube` campaigns accept `follow` targets only and the API refuses a like target with `campaign_invalid` (`youtube_follow_only`).
 
 **Decision D-YT3: a daily unit budget.** Every call this feature makes is a list call of 1 unit; the default project quota is 10,000 units a day. `YOUTUBE_DAILY_UNITS` (default 9,000) caps our spend below the project quota so a busy day stops at our cap, answers `source_error` and leaves the project usable the next day.
 
@@ -83,4 +83,13 @@ Against a fake HTTP client: both profile filters, hidden subscriber counts, publ
 
 ## 9. Status
 
-Research done. Build status is recorded in `phase-2-core-platform.md` section 15.1.
+Built, behind `YOUTUBE_ENABLED` (off; `features.youtube` also needs `YOUTUBE_API_KEY`):
+
+- the platform (migration `0022` widens the platform checks), the handle rules of 4.1, and `follows: 'membership'`, so the re-check engine reads no performer profile;
+- the `youtube` source of 4.2, assembled only with the key, in the profile and follows orders and in `confirmSameSource`, with the daily cap `YOUTUBE_DAILY_UNITS` (default 9,000 units);
+- linking through the verification pool (platform `youtube`), with one eligibility rule, public subscriptions, and its Arabic steps on the eligibility screen;
+- campaigns with subscribe targets only, given as `@handle` or a channel URL and resolved to the channel id; `youtube_follow_only` for a like target;
+- screens: YouTube in the platform picker and campaign tabs when live, subscribe labels and instructions on task cards and pages, channel links (`/@handle` or `/channel/<id>`), and the claim page linking to the verification account on its own platform;
+- tests: the source against recorded-shape replies (synthetic, written from the documented shapes, because no key exists), eligibility, an API flow from linking through a release and a confirmed reversal plus the private-subscriptions and like refusals, and the browser project `youtube` with axe, screenshots and the budget.
+
+No request has been made to the YouTube Data API: there is no key. Still unverified: that private subscriptions answer `subscriptionForbidden`, the exact error body, channel id format, and real unit spend per check (planned: 2 units per profile, 1 per subscription check of up to 50 targets).
