@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateEligibility, type EligibilityConfig } from './eligibility.ts';
-import { instagramEligibilityRules } from './instagram-eligibility.ts';
+import { instagramEligibilityRules, youtubeEligibilityRules } from './instagram-eligibility.ts';
 import type { ProfileFacts } from './profile-facts.ts';
 
 const day = 86_400_000;
@@ -60,6 +60,38 @@ describe('Instagram eligibility', () => {
       rule: 'recent_activity',
       result: 'inconclusive',
       reason: 'activity_unknown',
+    });
+  });
+});
+
+describe('YouTube eligibility', () => {
+  const viewer: ProfileFacts = { isPrivate: false, followerCount: 0, videoCount: 0 };
+
+  it('accepts a channel without videos or subscribers whose subscriptions are public', () => {
+    const report = evaluateEligibility(
+      { ...viewer, followingVisible: true },
+      now,
+      config,
+      youtubeEligibilityRules,
+    );
+
+    expect(report).toMatchObject({
+      eligible: true,
+      results: [{ rule: 'following_visible', result: 'pass' }],
+    });
+  });
+
+  it('refuses a channel whose subscriptions are private', () => {
+    const report = evaluateEligibility(
+      { ...viewer, followingVisible: false },
+      now,
+      config,
+      youtubeEligibilityRules,
+    );
+
+    expect(report).toMatchObject({
+      eligible: false,
+      results: [{ rule: 'following_visible', result: 'fail', reason: 'following_hidden' }],
     });
   });
 });

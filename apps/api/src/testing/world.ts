@@ -166,6 +166,58 @@ const telegramMembers =
     });
   };
 
+const channelIdOf = (handle: string): string =>
+  `UC${createHash('sha256').update(handle).digest('base64url').slice(0, 22)}`;
+
+const youtubeChannel =
+  (world: World): Extract<FakeAnswers['profile'], (...args: never[]) => unknown> =>
+  (check) => {
+    const channel = check.subject.value;
+    if (world.failing.has(channel)) return Promise.resolve(unreachable);
+    const profile = world.profiles.get(channel) ?? {};
+    if (profile.missing === true) {
+      return Promise.resolve({ outcome: 'not_found', cost: { unit: 'units', amount: 1 } });
+    }
+    return Promise.resolve({
+      outcome: 'verified',
+      evidence: {
+        accountId: accountId('youtube', channelIdOf(channel)),
+        bio: '',
+        isPrivate: false,
+        followingVisible: profile.isPrivate !== true,
+        videoCount: 0,
+      },
+      cost: { unit: 'units', amount: 2 },
+    });
+  };
+
+const youtubeSubscriptions =
+  (world: World): FollowsHandler =>
+  (check) => {
+    const performer = check.performer.value;
+    if (world.failing.has(performer)) return Promise.resolve(unreachable);
+    if (check.performerId === undefined) {
+      return Promise.resolve({
+        outcome: 'source_error',
+        error: { kind: 'unsupported', message: 'youtube reads subscriptions by channel id' },
+      });
+    }
+    if (world.profiles.get(performer)?.isPrivate === true) {
+      return Promise.resolve({ outcome: 'private', cost: { unit: 'units', amount: 1 } });
+    }
+    const subscribed = new Set(
+      [...(world.following.get(performer) ?? [])].map((handle) => channelIdOf(handle)),
+    );
+    return Promise.resolve({
+      answers: check.targets.map(({ targetId }) => ({
+        outcome: subscribed.has(targetId.value) ? 'verified' : 'not_following',
+        evidence: { pagesRead: 1, listExhausted: true, entriesRead: subscribed.size },
+        cost: { unit: 'units', amount: 1 },
+      })),
+      listed: [],
+    });
+  };
+
 export const sourcesOf = (world: World): AssembledSources => {
   const follows = followsIn(world);
   return new Map<KnownSourceName, ReturnType<typeof fakeSource>>([
@@ -178,6 +230,14 @@ export const sourcesOf = (world: World): AssembledSources => {
         'telegram',
         { profile: telegramProfile(world), follows: telegramMembers(world) },
         'telegram',
+      ),
+    ],
+    [
+      'youtube',
+      fakeSource(
+        'youtube',
+        { profile: youtubeChannel(world), follows: youtubeSubscriptions(world) },
+        'youtube',
       ),
     ],
   ]);

@@ -19,6 +19,7 @@ import {
   type FundCampaignResponse,
   type HoldListQuery,
   type HoldPage,
+  type Platform,
   type PricingResponse,
 } from '@engagement-exchange/contracts';
 import type { Campaign, Exchange, TargetRequest } from '@engagement-exchange/exchange';
@@ -62,11 +63,16 @@ const specOf = (body: CampaignRequest) => ({
   targets: targetsOf(body),
 });
 
-const followsOnlyOnInstagram = (body: CampaignRequest): void => {
-  if (body.platform === 'instagram' && body.targets.some((target) => target.kind !== 'follow')) {
+const followOnlyPlatforms: readonly Platform[] = ['instagram', 'youtube'];
+
+const followsOnly = (body: CampaignRequest): void => {
+  if (
+    followOnlyPlatforms.includes(body.platform) &&
+    body.targets.some((target) => target.kind !== 'follow')
+  ) {
     throw new ApiError({
       code: 'campaign_invalid',
-      details: { issues: ['instagram_follow_only'] },
+      details: { issues: [`${body.platform}_follow_only`] },
     });
   }
 };
@@ -102,7 +108,7 @@ export class CampaignsController {
     @Body({ schema: campaignRequest }) body: CampaignRequest,
   ): Promise<CampaignResponse> {
     requirePlatform(this.features, body.platform);
-    followsOnlyOnInstagram(body);
+    followsOnly(body);
     const created = await this.exchange.campaigns.create({
       advertiserUserId: caller.userId,
       ...specOf(body),
@@ -184,7 +190,7 @@ export class CampaignsController {
     @Body({ schema: campaignRequest }) body: CampaignRequest,
   ): Promise<CampaignResponse> {
     requirePlatform(this.features, body.platform);
-    followsOnlyOnInstagram(body);
+    followsOnly(body);
     const edited = await this.exchange.campaigns.edit(id, caller.userId, specOf(body));
     if (!edited.ok) throw campaignFailure(edited.error);
     return { campaign: await this.present(edited.value) };

@@ -1,4 +1,4 @@
-import type { EligibilityReport as Report } from '@engagement-exchange/contracts';
+import type { EligibilityReport as Report, Platform } from '@engagement-exchange/contracts';
 import { CircleCheck, CircleHelp, CircleX } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 
@@ -8,11 +8,17 @@ const icons = {
   inconclusive: <CircleHelp aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />,
 };
 
-export async function EligibilityReport({ report }: { readonly report: Report }) {
+interface EligibilityReportProps {
+  readonly report: Report;
+  readonly platform: Platform;
+}
+
+export async function EligibilityReport({ report, platform }: EligibilityReportProps) {
+  const youtube = platform === 'youtube';
   const t = await getTranslations('eligibility');
   const rules = {
     public_account: t('rules.public_account'),
-    following_visible: t('rules.following_visible'),
+    following_visible: youtube ? t('youtube.rule') : t('rules.following_visible'),
     min_followers: t('rules.min_followers'),
     min_posts: t('rules.min_posts'),
     recent_activity: t('rules.recent_activity'),
@@ -24,8 +30,10 @@ export async function EligibilityReport({ report }: { readonly report: Report })
   };
   const reasons = {
     account_private: t('reasons.account_private'),
-    following_hidden: t('reasons.following_hidden'),
-    following_visibility_unknown: t('reasons.following_visibility_unknown'),
+    following_hidden: youtube ? t('youtube.hidden') : t('reasons.following_hidden'),
+    following_visibility_unknown: youtube
+      ? t('youtube.unknown')
+      : t('reasons.following_visibility_unknown'),
     followers_below_minimum: t('reasons.followers_below_minimum'),
     followers_unknown: t('reasons.followers_unknown'),
     no_posts: t('reasons.no_posts'),

@@ -3,7 +3,7 @@ import { ExternalLink } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { buttonVariants } from '@/components/ui/button';
 import { formatDateTime } from '@/lib/format';
-import { kindLabelOf } from '@/lib/platforms';
+import { kindLabelOf, profileUrlOf } from '@/lib/platforms';
 import { formatMoney } from '@/lib/money';
 import { serverRequest } from '@/lib/server-api';
 import { millisecondsUntil } from '@/lib/wait';
@@ -16,15 +16,10 @@ export async function TaskFlow({ id }: { readonly id: string }) {
     getTranslations('platforms'),
     serverRequest(reservationResponse, `/reservations/${id}`),
   ]);
-  const profileBase = {
-    tiktok: 'https://www.tiktok.com/@',
-    instagram: 'https://www.instagram.com/',
-    telegram: 'https://t.me/',
-  } as const;
   const link =
     reservation.account === undefined
       ? reservation.contentUrl
-      : `${profileBase[reservation.platform]}${reservation.account}`;
+      : profileUrlOf(reservation.platform, reservation.account);
   const platformName = platforms(`${reservation.platform}.name`);
   const account = `@${reservation.account ?? ''}`;
 
@@ -46,7 +41,9 @@ export async function TaskFlow({ id }: { readonly id: string }) {
               ? t('likeInstruction')
               : reservation.platform === 'telegram'
                 ? t('joinInstruction', { account, platform: platformName })
-                : t('followInstruction', { account, platform: platformName })}
+                : reservation.platform === 'youtube'
+                  ? t('subscribeInstruction', { account, platform: platformName })
+                  : t('followInstruction', { account, platform: platformName })}
           </p>
           {link !== undefined && (
             <a

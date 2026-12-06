@@ -75,6 +75,7 @@ export interface Features {
   readonly landing: boolean;
   readonly instagram: boolean;
   readonly telegram: boolean;
+  readonly youtube: boolean;
 }
 
 export interface TelegramParts {
@@ -101,11 +102,15 @@ const withSource = (orders: SourceOrders, name: KnownSourceName, on: boolean): S
   return { ...orders, profile: add(orders.profile), follows: add(orders.follows) };
 };
 
-const withInstagram = (env: Env, orders: SourceOrders): SourceOrders =>
+const withPlatformSources = (env: Env, orders: SourceOrders): SourceOrders =>
   withSource(
-    withSource(orders, 'hiker', env.INSTAGRAM_ENABLED && env.HIKERAPI_ACCESS_KEY !== undefined),
-    'telegram',
-    env.TELEGRAM_ENABLED && env.TELEGRAM_BOT_TOKEN !== undefined,
+    withSource(
+      withSource(orders, 'hiker', env.INSTAGRAM_ENABLED && env.HIKERAPI_ACCESS_KEY !== undefined),
+      'telegram',
+      env.TELEGRAM_ENABLED && env.TELEGRAM_BOT_TOKEN !== undefined,
+    ),
+    'youtube',
+    env.YOUTUBE_ENABLED && env.YOUTUBE_API_KEY !== undefined,
   );
 
 const configuredOrders = (env: Env): SourceOrders => ({
@@ -150,6 +155,10 @@ const dailyBudgets = (env: Env, sources: AssembledSources): SourceBudgets => {
         : { unit: 'request', daily: env.HIKERAPI_DAILY_REQUESTS },
     ],
     [
+      'youtube',
+      env.YOUTUBE_ENABLED ? { unit: 'units', daily: env.YOUTUBE_DAILY_UNITS } : undefined,
+    ],
+    [
       'lamatok',
       env.LAMATOK_DAILY_REQUESTS === undefined
         ? undefined
@@ -176,6 +185,7 @@ const assembled = (env: Env): AssembledSources =>
       rapidApiKey: env.RAPIDAPI_KEY ?? env.SCRAPTIK_RAPIDAPI_KEY,
       hikerKey: env.INSTAGRAM_ENABLED ? env.HIKERAPI_ACCESS_KEY : undefined,
       telegramToken: env.TELEGRAM_ENABLED ? env.TELEGRAM_BOT_TOKEN : undefined,
+      youtubeKey: env.YOUTUBE_ENABLED ? env.YOUTUBE_API_KEY : undefined,
     },
     createHttpClient({ headers: () => ({}) }),
   );
@@ -203,12 +213,13 @@ const featuresOf = (env: Env, exchange: boolean): Features => ({
     env.TELEGRAM_ENABLED &&
     env.TELEGRAM_BOT_TOKEN !== undefined &&
     env.TELEGRAM_BOT_USERNAME !== undefined,
+  youtube: env.YOUTUBE_ENABLED && env.YOUTUBE_API_KEY !== undefined,
 });
 
 export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<Api, string> => {
   const sources = parts.sources ?? assembled(env);
   const planned = planSourceOrders(
-    withInstagram(env, configuredOrders(env)),
+    withPlatformSources(env, configuredOrders(env)),
     new Set(sources.keys()),
   );
   if (!planned.ok) return err(`no configured source left for ${planned.error.check} checks`);
@@ -229,7 +240,7 @@ export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<A
       pageCap,
       confirmNotFollowing: env.VERIFICATION_CONFIRM_NOT_FOLLOWING,
       confirmNotFound: env.VERIFICATION_CONFIRM_NOT_FOUND,
-      confirmSameSource: ['instagram', 'telegram'],
+      confirmSameSource: ['instagram', 'telegram', 'youtube'],
       ...confirmDelaysOf(env),
       budgets: Object.fromEntries(budgets),
       concurrency: Object.fromEntries(

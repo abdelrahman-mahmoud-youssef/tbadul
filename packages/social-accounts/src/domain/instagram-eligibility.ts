@@ -1,4 +1,5 @@
 import {
+  followingVisible,
   minFollowers,
   minPosts,
   publicAccount,
@@ -12,3 +13,5 @@ export const instagramEligibilityRules: readonly EligibilityRule[] = [
   minPosts,
   recentActivity,
 ];
+
+export const youtubeEligibilityRules: readonly EligibilityRule[] = [followingVisible];

@@ -119,7 +119,7 @@ export const signUpAdmin = async (test: TestApi): Promise<User> => {
 
 export const seedPool = async (
   test: TestApi,
-  platform: 'tiktok' | 'instagram' = 'tiktok',
+  platform: 'tiktok' | 'instagram' | 'youtube' = 'tiktok',
 ): Promise<string> => {
   const handle = uniqueHandle('pool');
   const added = await test.api.verificationAccounts.addVerificationAccount({
@@ -134,7 +134,7 @@ export const startClaim = (
   test: TestApi,
   user: User,
   account: string,
-  platform: 'tiktok' | 'instagram' = 'tiktok',
+  platform: 'tiktok' | 'instagram' | 'youtube' = 'tiktok',
 ): Promise<Reply> =>
   call(test.app, 'POST', '/api/claims', { cookie: user.cookie, body: { platform, account } });
 

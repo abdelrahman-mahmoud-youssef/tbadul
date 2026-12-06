@@ -42,10 +42,11 @@ test('links an eligible account: not found yet, cooldown, then verified', async 
 
   await expect(followTitle(page)).toBeVisible();
   await expect(page.getByText(`@${poolHandle}`).first()).toBeVisible();
-  await expect(page.getByRole('link', { name: messages.follow.open })).toHaveAttribute(
-    'href',
-    `https://www.tiktok.com/@${poolHandle}`,
-  );
+  await expect(
+    page.getByRole('link', {
+      name: messages.follow.open.replace('{platform}', messages.platforms.tiktok.name),
+    }),
+  ).toHaveAttribute('href', `https://www.tiktok.com/@${poolHandle}`);
   await audit(page, 'link-follow');
 
   await verifyNow(page).click();

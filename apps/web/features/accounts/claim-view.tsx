@@ -5,15 +5,13 @@ import { buttonVariants } from '@/components/ui/button';
 import { LocaleLink } from '@/i18n/locale-link';
 import { localizedPath } from '@/i18n/paths';
 import { formatDateTime, formatNumber } from '@/lib/format';
+import { profileUrlOf } from '@/lib/platforms';
 import { serverRequest } from '@/lib/server-api';
 import { millisecondsUntil } from '@/lib/wait';
 import { CancelClaimButton } from './cancel-claim-button';
 import { EligibilityReport } from './eligibility-report';
 import { LinkSteps } from './link-steps';
 import { VerifyPanel } from './verify-panel';
-
-const profileUrl = (handle: string): string =>
-  `https://www.tiktok.com/@${encodeURIComponent(handle)}`;
 
 function Handle({ value }: { readonly value: string }) {
   return (
@@ -28,8 +26,8 @@ async function Receipt({ claim }: { readonly claim: Claim }) {
     getTranslations('receipt'),
     serverRequest(linkedAccountsResponse, '/linked-accounts'),
   ]);
-  const [tiktok] = platforms;
-  const linked = tiktok?.accounts.find((account) => account.claimId === claim.id);
+  const slots = platforms.find((entry) => entry.platform === claim.platform);
+  const linked = slots?.accounts.find((account) => account.claimId === claim.id);
   return (
     <section
       aria-labelledby="receipt-title"
@@ -71,13 +69,13 @@ async function Receipt({ claim }: { readonly claim: Claim }) {
           <dt className="text-sm text-muted-foreground">{t('attempts')}</dt>
           <dd className="font-bold">{formatNumber(claim.attempts.length + 1)}</dd>
         </div>
-        {tiktok !== undefined && (
+        {slots !== undefined && (
           <div className="flex flex-col gap-0.5 rounded-xl bg-muted p-3">
             <dt className="text-sm text-muted-foreground">{t('slots')}</dt>
             <dd className="font-bold">
               {t('slotsValue', {
-                used: formatNumber(tiktok.used),
-                limit: formatNumber(tiktok.limit),
+                used: formatNumber(slots.used),
+                limit: formatNumber(slots.limit),
               })}
             </dd>
           </div>
@@ -91,7 +89,10 @@ async function Receipt({ claim }: { readonly claim: Claim }) {
 }
 
 async function FollowAndVerify({ claim }: { readonly claim: Claim }) {
-  const t = await getTranslations('follow');
+  const [t, platforms] = await Promise.all([
+    getTranslations('follow'),
+    getTranslations('platforms'),
+  ]);
   const verifier = claim.verificationAccount?.handle ?? '';
   return (
     <>
@@ -108,13 +109,13 @@ async function FollowAndVerify({ claim }: { readonly claim: Claim }) {
           {t('then')}
         </p>
         <a
-          href={profileUrl(verifier)}
+          href={profileUrlOf(claim.platform, verifier)}
           target="_blank"
           rel="noopener noreferrer"
           className={buttonVariants({ size: 'lg', variant: 'outline' })}
         >
           <ExternalLink aria-hidden="true" />
-          {t('open')}
+          {t('open', { platform: platforms(`${claim.platform}.name`) })}
         </a>
         <p className="text-sm text-muted-foreground">
           {t('expires', { at: formatDateTime(claim.expiresAt) })}
@@ -225,7 +226,7 @@ export async function ClaimView({ claim }: { readonly claim: Claim }) {
         <Receipt claim={claim} />
       ) : (
         <>
-          <EligibilityReport report={claim.eligibility} />
+          <EligibilityReport report={claim.eligibility} platform={claim.platform} />
           {claim.state === 'awaiting_follow' ? (
             <FollowAndVerify claim={claim} />
           ) : (

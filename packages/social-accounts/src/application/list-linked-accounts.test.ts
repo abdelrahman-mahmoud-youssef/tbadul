@@ -35,6 +35,7 @@ describe('listLinkedAccounts', () => {
       },
       { platform: 'instagram', limit: 5, used: 0, accounts: [], openClaims: [] },
       { platform: 'telegram', limit: 5, used: 0, accounts: [], openClaims: [] },
+      { platform: 'youtube', limit: 5, used: 0, accounts: [], openClaims: [] },
     ]);
   });
 

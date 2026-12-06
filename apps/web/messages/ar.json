@@ -111,7 +111,8 @@
       "accountHint": "مثل @username أو https://t.me/username"
     },
     "youtube": {
-      "name": "يوتيوب"
+      "name": "يوتيوب",
+      "accountHint": "مثل @handle أو https://www.youtube.com/@handle أو رابط القناة"
     },
     "x": {
       "name": "إكس"
@@ -190,6 +191,11 @@
       "posts_unknown": "لم نتمكن من قراءة عدد المنشورات.",
       "inactive": "لا يوجد نشاط حديث على الحساب. انشر منشورًا جديدًا ثم أعد المحاولة.",
       "activity_unknown": "لم نتمكن من معرفة آخر نشاط للحساب."
+    },
+    "youtube": {
+      "rule": "اشتراكاتك على يوتيوب عامة",
+      "hidden": "اشتراكاتك مخفية. في يوتيوب افتح صورة ملفك، ثم الإعدادات، ثم الخصوصية، وأوقف خيار «إبقاء كل اشتراكاتي خاصة»، ثم أعد المحاولة.",
+      "unknown": "لم نتمكن من معرفة إن كانت اشتراكاتك عامة."
     }
   },
   "follow": {
@@ -197,7 +203,7 @@
     "fromAccount": "من حسابك",
     "follow": "تابِع الحساب",
     "then": "، ثم عد إلى هنا واضغط «تحقّق الآن».",
-    "open": "افتح الحساب في تيك توك",
+    "open": "افتح الحساب في {platform}",
     "expires": "ينتهي هذا الطلب في {at}."
   },
   "verify": {
@@ -283,7 +289,8 @@
       "follow": "متابعة",
       "like": "إعجاب",
       "comment": "تعليق",
-      "join": "انضمام"
+      "join": "انضمام",
+      "subscribe": "اشتراك"
     },
     "campaignStates": {
       "draft": "مسودة",
@@ -424,6 +431,7 @@
     "flowTitle": "تنفيذ المهمة",
     "followInstruction": "تابع الحساب {account} على {platform}، ثم عد واضغط تحقق.",
     "joinInstruction": "انضم إلى القناة {account} على {platform}، ثم عد واضغط تحقق.",
+    "subscribeInstruction": "اشترك في القناة {account} على {platform}، ثم عد واضغط تحقق.",
     "likeInstruction": "أعجب بهذا الفيديو على تيك توك، ثم عد واضغط تحقق.",
     "openPlatform": "افتح {platform}",
     "expiresAt": "احجزت هذه المهمة حتى {time}.",

@@ -29,6 +29,7 @@ const me = {
     landing: false,
     instagram: false,
     telegram: false,
+    youtube: false,
   },
 };
 

@@ -14,7 +14,11 @@ import {
 } from '../domain/claim.ts';
 import type { ClaimError } from '../domain/claim-error.ts';
 import { evaluateEligibility } from '../domain/eligibility.ts';
-import { instagramEligibilityRules } from '../domain/instagram-eligibility.ts';
+import {
+  instagramEligibilityRules,
+  youtubeEligibilityRules,
+} from '../domain/instagram-eligibility.ts';
+import type { ProfileFacts } from '../domain/profile-facts.ts';
 import { claimId, type UserId } from '../domain/ids.ts';
 import type { UseCaseDeps } from './deps.ts';
 import type { VerificationCandidate } from '../ports/verification-account-pool.ts';
@@ -53,6 +57,28 @@ const pickVerificationAccount = async (
     if (outcome !== 'verified') return { kind: 'unavailable' };
   }
   return { kind: 'exhausted' };
+};
+
+const eligibilityFor = (
+  deps: UseCaseDeps,
+  platform: Platform,
+  facts: ProfileFacts,
+  now: number,
+) => {
+  switch (platform) {
+    case 'instagram':
+      return evaluateEligibility(
+        facts,
+        now,
+        deps.policy.instagramEligibility,
+        instagramEligibilityRules,
+      );
+    case 'youtube':
+      return evaluateEligibility(facts, now, deps.policy.eligibility, youtubeEligibilityRules);
+    case 'tiktok':
+    case 'telegram':
+      return evaluateEligibility(facts, now, deps.policy.eligibility);
+  }
 };
 
 export const startAccountClaimWith =
@@ -99,15 +125,7 @@ export const startAccountClaimWith =
           userId,
           handle: handle.value,
           accountId,
-          eligibility:
-            platform === 'instagram'
-              ? evaluateEligibility(
-                  factsFrom(profile.evidence),
-                  now,
-                  deps.policy.instagramEligibility,
-                  instagramEligibilityRules,
-                )
-              : evaluateEligibility(factsFrom(profile.evidence), now, deps.policy.eligibility),
+          eligibility: eligibilityFor(deps, platform, factsFrom(profile.evidence), now),
           startedAt: now,
           ttlMs: deps.policy.claimTtlMs,
         };
