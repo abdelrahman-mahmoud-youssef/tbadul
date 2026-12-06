@@ -4,6 +4,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 import messages from '../../messages/ar.json' with { type: 'json' };
 import { audit } from '../audit';
 import { control, tick } from '../control';
+import { webOrigin } from '../origins';
 import { signInAs } from '../session';
 
 test.describe.configure({ mode: 'serial', timeout: 240_000 });
@@ -29,15 +30,25 @@ const signedIn = async (browser: Browser) => {
   return { page, email };
 };
 
-const linkYoutube = async (page: Page, handle: string) => {
+const linkYoutube = async (page: Page, handle: string, audited: boolean) => {
   await withinBudget(page, '/accounts/link?platform=youtube');
   await page.getByLabel(messages.link.accountLabel).fill(`@${handle}`);
   await page.getByRole('button', { name: messages.link.start }).click();
   await expect(page.getByRole('heading', { name: messages.follow.title })).toBeVisible();
+  await expect(
+    page.getByRole('link', {
+      name: messages.follow.open.replace('{platform}', messages.platforms.youtube.name),
+    }),
+  ).toHaveAttribute('href', `https://www.youtube.com/@${pool}`);
+  if (audited) await audit(page, 'youtube-link-follow');
+  const claimId = new URL(page.url()).pathname.split('/').pop() ?? '';
   await control('/follows', { performer: handle, target: pool });
   await control('/clock/advance', { ms: 30_000 });
+  const verified = await page.request.post(`/api/claims/${claimId}/verify`, {
+    headers: { origin: webOrigin },
+  });
+  expect(await verified.json()).toMatchObject({ outcome: 'verified' });
   await page.reload();
-  await page.getByRole('button', { name: messages.verify.action, exact: true }).click();
   await expect(page.getByRole('heading', { name: messages.receipt.title })).toBeVisible();
 };
 
@@ -84,7 +95,7 @@ test('runs a YouTube subscribe task from linking through release and reversal', 
   for (const name of ['kept', 'lost']) {
     const someone = await signedIn(browser);
     const handle = `${name}_${randomUUID().slice(0, 8)}`;
-    await linkYoutube(someone.page, handle);
+    await linkYoutube(someone.page, handle, name === 'kept');
     performers.push({ ...someone, handle });
   }
   const [kept, lost] = performers;
