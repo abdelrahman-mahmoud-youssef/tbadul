@@ -7,6 +7,8 @@ process.env['E2E_OVERRIDES'] = JSON.stringify({
   TELEGRAM_ENABLED: 'true',
   TELEGRAM_BOT_TOKEN: 'e2e-placeholder',
   TELEGRAM_BOT_USERNAME: 'exchange_e2e_bot',
+  YOUTUBE_ENABLED: 'true',
+  YOUTUBE_API_KEY: 'e2e-placeholder',
 });
 
 export default defineConfig({
@@ -24,5 +26,6 @@ export default defineConfig({
   projects: [
     { name: 'instagram', testMatch: /instagram\.spec\.ts/ },
     { name: 'telegram', testMatch: /telegram\.spec\.ts/ },
+    { name: 'youtube', testMatch: /youtube\.spec\.ts/ },
   ],
 });

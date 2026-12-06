@@ -60,7 +60,10 @@ const commands = {
     followerCount: z.number().int().nonnegative().optional(),
   }),
   follow: z.object({ performer: handle, target: handle }),
-  account: z.object({ handle, platform: z.enum(['tiktok', 'instagram', 'telegram']).optional() }),
+  account: z.object({
+    handle,
+    platform: z.enum(['tiktok', 'instagram', 'telegram', 'youtube']).optional(),
+  }),
   telegramStart: z.object({
     id: z.number().int().positive(),
     username: z.string().optional(),
