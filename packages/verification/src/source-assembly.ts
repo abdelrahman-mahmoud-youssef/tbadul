@@ -7,6 +7,7 @@ import { scraperSource } from './adapters/scraper/scraper-source.ts';
 import { sidecarSigner } from './adapters/scraper/sidecar/sidecar-signer.ts';
 import { scraptikSource } from './adapters/scraptik/scraptik-source.ts';
 import { tokapiSource } from './adapters/tokapi/tokapi-source.ts';
+import { youtubeSource } from './adapters/youtube/youtube-source.ts';
 import { checkKinds, type CheckKind } from './domain/check.ts';
 import { err, ok, type Result } from './domain/result.ts';
 import type { VerificationSource } from './ports/verification-source.ts';
@@ -19,6 +20,7 @@ export const knownSourceNames = [
   'tokapi',
   'hiker',
   'telegram',
+  'youtube',
 ] as const;
 
 export type KnownSourceName = (typeof knownSourceNames)[number];
@@ -64,6 +66,7 @@ export interface SourceCredentials {
   readonly rapidApiKey?: string | undefined;
   readonly hikerKey?: string | undefined;
   readonly telegramToken?: string | undefined;
+  readonly youtubeKey?: string | undefined;
 }
 
 export type AssembledSources = ReadonlyMap<KnownSourceName, VerificationSource>;
@@ -92,6 +95,9 @@ export const assembleSources = (
   }
   if (credentials.telegramToken !== undefined) {
     sources.set('telegram', telegramSource({ http, token: credentials.telegramToken }));
+  }
+  if (credentials.youtubeKey !== undefined) {
+    sources.set('youtube', youtubeSource({ http, apiKey: credentials.youtubeKey }));
   }
   return sources;
 };

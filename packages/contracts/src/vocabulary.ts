@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const isoTime = z.iso.datetime();
 
-export const platform = z.enum(['tiktok', 'instagram', 'telegram']);
+export const platform = z.enum(['tiktok', 'instagram', 'telegram', 'youtube']);
 export type Platform = z.infer<typeof platform>;
 
 export const claimState = z.enum([
@@ -115,6 +115,7 @@ export const sourceName = z.enum([
   'tokapi',
   'hiker',
   'telegram',
+  'youtube',
 ]);
 export type SourceName = z.infer<typeof sourceName>;
 

@@ -18,6 +18,7 @@ export {
   type TelegramClient,
 } from './adapters/telegram/telegram-client.ts';
 export { telegramSource } from './adapters/telegram/telegram-source.ts';
+export { youtubeSource } from './adapters/youtube/youtube-source.ts';
 export { scraperSource, type ScraperDeps } from './adapters/scraper/scraper-source.ts';
 export { sidecarSigner } from './adapters/scraper/sidecar/sidecar-signer.ts';
 export type { RapidApiDeps } from './adapters/rapidapi/rapidapi-client.ts';
