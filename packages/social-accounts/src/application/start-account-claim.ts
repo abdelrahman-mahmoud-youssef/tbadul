@@ -37,6 +37,7 @@ export type StartAccountClaim = (
 type Baseline =
   | { readonly kind: 'assigned'; readonly account: VerificationCandidate }
   | { readonly kind: 'exhausted' }
+  | { readonly kind: 'empty' }
   | { readonly kind: 'unavailable' };
 
 const pickVerificationAccount = async (
@@ -44,6 +45,7 @@ const pickVerificationAccount = async (
   draft: ClaimDraft,
   candidates: readonly VerificationCandidate[],
 ): Promise<Baseline> => {
+  if (candidates.length === 0) return { kind: 'empty' };
   const verdicts = await deps.verifier.verifyFollowsBatch({
     performer: draft.handle,
     performerId: draft.accountId,
@@ -172,6 +174,8 @@ const settleBaseline = async (
       return ok(awaitingFollow(draft, baseline.account.handle, baseline.account.accountId));
     case 'exhausted':
       return ok(rejected(draft, 'pool_exhausted'));
+    case 'empty':
+      return err({ kind: 'no_verification_account' });
     case 'unavailable':
       return err({ kind: 'source_unavailable' });
   }

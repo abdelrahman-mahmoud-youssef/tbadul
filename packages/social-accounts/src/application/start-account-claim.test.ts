@@ -101,6 +101,16 @@ describe('startAccountClaim', () => {
     });
   });
 
+  it('refuses without a claim when the pool has no account on the platform', async () => {
+    const h = harness({ follows: () => 'verified' });
+    const deps = { ...h.deps, pool: { ...h.deps.pool, candidates: () => Promise.resolve([]) } };
+    await expect(startAccountClaimWith(deps)(input)).resolves.toEqual({
+      ok: false,
+      error: { kind: 'no_verification_account' },
+    });
+    expect(h.verifier.calls.filter((check) => check.kind === 'follows')).toHaveLength(0);
+  });
+
   it('saves an eligibility_failed claim with the report when a rule fails', async () => {
     const { deps } = harness({ profile: () => ({ ...eligibleProfile(), isPrivate: true }) });
     const result = await startAccountClaimWith(deps)(input);

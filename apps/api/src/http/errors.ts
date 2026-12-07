@@ -111,6 +111,8 @@ export const claimFailure = (error: ClaimError): ApiError => {
       return new ApiError({ code: 'account_unavailable', details: { outcome: error.outcome } });
     case 'source_unavailable':
       return new ApiError({ code: 'source_unavailable' });
+    case 'no_verification_account':
+      return new ApiError({ code: 'platform_unavailable' });
   }
 };
 

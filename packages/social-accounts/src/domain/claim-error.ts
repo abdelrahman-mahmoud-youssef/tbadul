@@ -13,4 +13,5 @@ export type ClaimError =
   | { readonly kind: 'claim_expired' }
   | { readonly kind: 'cooldown_active'; readonly retryAt: number; readonly waitMs: number }
   | { readonly kind: 'account_unavailable'; readonly outcome: 'private' | 'not_found' }
-  | { readonly kind: 'source_unavailable' };
+  | { readonly kind: 'source_unavailable' }
+  | { readonly kind: 'no_verification_account' };
