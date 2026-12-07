@@ -123,6 +123,7 @@ test('ignores a next address that leaves the site', async ({ page }) => {
   await expect(page).toHaveURL('/home');
   await page.getByRole('button', { name: messages.shell.user.menu }).click();
   await page.getByRole('button', { name: messages.auth.signOut }).click();
+  await expect(page).toHaveURL('/');
 
   await page.goto('/sign-in?next=https%3A%2F%2Fexample.com');
   await signIn(page, email);
