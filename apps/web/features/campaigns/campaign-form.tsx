@@ -35,8 +35,9 @@ const knownError = (
 };
 
 export async function CampaignForm({ targets, error, platform }: CampaignFormProps) {
-  const [t, vocabulary, errors, pricing, { wallet }] = await Promise.all([
+  const [t, names, vocabulary, errors, pricing, { wallet }] = await Promise.all([
     getTranslations('campaigns'),
+    getTranslations('platforms'),
     getTranslations('exchange'),
     getTranslations('errors'),
     serverRequest(pricingResponse, '/campaigns/pricing'),
@@ -44,9 +45,12 @@ export async function CampaignForm({ targets, error, platform }: CampaignFormPro
   ]);
   const count = Math.min(Math.max(targets, 1), maxTargets);
   const failure = knownError(error);
-  const hint = `${t('accountHint')} ${t('urlHint')} ${t('rewardHint', {
-    min: formatMoney(pricing.rewardMin.follow),
-  })}`;
+  const likes = platform === 'tiktok';
+  const hint = [
+    names(`${platform}.accountHint`),
+    ...(likes ? [t('urlHint')] : []),
+    t('rewardHint', { min: formatMoney(pricing.rewardMin.follow) }),
+  ].join(' ');
 
   return (
     <form action={createCampaign} className="flex flex-col gap-6">
@@ -75,7 +79,7 @@ export async function CampaignForm({ targets, error, platform }: CampaignFormPro
               </label>
               <select id={`${prefix}-kind`} name={`kind-${String(index)}`} className={inputClass}>
                 <option value="follow">{vocabulary('kinds.follow')}</option>
-                {platform === 'tiktok' && <option value="like">{vocabulary('kinds.like')}</option>}
+                {likes && <option value="like">{vocabulary('kinds.like')}</option>}
               </select>
             </div>
             <div className="flex flex-col gap-2">
