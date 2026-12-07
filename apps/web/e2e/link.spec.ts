@@ -49,6 +49,7 @@ test('links an eligible account: not found yet, cooldown, then verified', async 
   ).toHaveAttribute('href', `https://www.tiktok.com/@${poolHandle}`);
   await audit(page, 'link-follow');
 
+  await syncClock();
   await verifyNow(page).click();
   await expect(page.getByText(messages.verify.notFollowing.title)).toBeVisible();
   await expect(verifyNow(page)).toBeDisabled();
