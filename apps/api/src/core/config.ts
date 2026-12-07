@@ -83,7 +83,7 @@ export const envSchema = z.object({
   TELEGRAM_CONFIRM_DELAY_SECONDS: z.coerce.number().int().nonnegative().default(30),
   YOUTUBE_ENABLED: flag,
   YOUTUBE_API_KEY: z.string().optional(),
-  YOUTUBE_DAILY_UNITS: z.coerce.number().positive().default(9000),
+  YOUTUBE_DAILY_UNITS: z.coerce.number().positive().default(4500),
   VERIFICATION_CONFIRM_DELAY_SECONDS: z.coerce.number().int().nonnegative().default(3),
   HOLD_PERIOD_HOURS: positiveInt.default(168),
   RESERVATION_TTL_MINUTES: positiveInt.default(15),

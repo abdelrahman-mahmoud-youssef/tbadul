@@ -15,9 +15,11 @@ Subscribe-to-channel tasks on YouTube, behind `YOUTUBE_ENABLED` (off by default)
 
 **Decision D-YT1:** the code is built and stays off. Turning `YOUTUBE_ENABLED` on in production is a business decision for the client that accepts the policy risk above; it is listed in `phase-2-core-platform.md` section 17.
 
+**Risk: hidden subscriptions might read as an empty list.** The plan treats `subscriptionForbidden` (403) as the answer for a channel whose subscriptions are private, but that is only PARTIALLY CONFIRMED (section 3). If YouTube instead answers 200 with an empty list, a performer who hides their subscriptions during a hold reads as `not_following` with the list read to its end, the same-source confirmation agrees, and the hold is reversed; after a release, a spot check would record a strike. That would break the rule that `private` never reverses or strikes. **Precondition before turning YouTube on:** one live call of `subscriptions.list` with `channelId` for a channel whose subscriptions are hidden must answer 403 `subscriptionForbidden`; if it answers 200, YouTube stays off until the source can tell the two apart.
+
 **Decision D-YT2: subscribe tasks only.** A like cannot be verified with an API key: `videos.getRating` "Retrieves the ratings that the authorized user gave" and "Requires one of the following OAuth scopes" (CONFIRMED, https://developers.google.com/youtube/v3/docs/videos/getRating, read 2026-12-06), and no key-only way to read another user's like was found (UNCONFIRMED: only `videos.getRating` was checked). Comment tasks wait for the TikTok comment spike (group 4). So `youtube` campaigns accept `follow` targets only and the API refuses a like target with `campaign_invalid` (`youtube_follow_only`).
 
-**Decision D-YT3: a daily unit budget.** Every call this feature makes is a list call of 1 unit; the default project quota is 10,000 units a day. `YOUTUBE_DAILY_UNITS` (default 9,000) caps our spend below the project quota so a busy day stops at our cap, answers `source_error` and leaves the project usable the next day.
+**Decision D-YT3: a daily unit budget.** Every call this feature makes is a list call of 1 unit; the default project quota is 10,000 units a day, reset at midnight Pacific Time. Our budget (`withBudget`) resets at midnight UTC, so every Pacific quota day overlaps two UTC budget days and up to twice `YOUTUBE_DAILY_UNITS` can be spent inside one quota day. The default is therefore 4,500 units, at most half the project quota, so the project quota is never reached by our own spend. Raising the cap above 5,000 makes `quotaExceeded` answers likely near the day boundary; they are `source_error`, so holds wait and nothing reverses, but checks stop until Pacific midnight.
 
 **Decision D-YT4: public subscriptions are an eligibility rule.** A performer whose subscriptions are private cannot be verified at all, so linking checks that the channel's subscriptions are readable and refuses otherwise, with Arabic steps to make them public.
 
@@ -48,7 +50,7 @@ Subscribe-to-channel tasks on YouTube, behind `YOUTUBE_ENABLED` (off by default)
 ### 4.1 Value objects
 
 - `Platform` gains `youtube`. An account id is the channel id, matched exactly and never by handle.
-- A handle is `@name` or a `youtube.com/@name` link, stored lowercase, or a `youtube.com/channel/<id>` link, stored as the id with its case kept. A value that matches `UC` plus 22 of `A-Za-z0-9_-` is read as an id; a lowercased handle can never match because of the capital `UC`.
+- A handle is `@name` or a `youtube.com/@name` link, stored lowercase, or a `youtube.com/channel/<id>` link, stored as the id with its case kept. A value that matches `UC` plus 22 of `A-Za-z0-9_-` is read as an id; a lowercased handle can never match because of the capital `UC`. The handle rule accepts 3 to 30 of `a-z0-9._-`: UNCONFIRMED, no Google page states YouTube's handle character set, and handles in other scripts (Arabic among them) may exist and would be refused as `characters`; a `youtube.com/channel/<id>` link always works as the fallback.
 
 ### 4.2 Answers
 
@@ -73,7 +75,7 @@ Each target is resolved with the profile check to its channel id; a missing chan
 | --------------------- | ------- | ---------------------------------------------------------- |
 | `YOUTUBE_ENABLED`     | `false` | Registers the YouTube platform, the source and the screens |
 | `YOUTUBE_API_KEY`     | none    | Data API v3 key; `.env` and Railway only, never logged     |
-| `YOUTUBE_DAILY_UNITS` | 9000    | Daily unit cap for the `youtube` source (D-YT3)            |
+| `YOUTUBE_DAILY_UNITS` | 4500    | Daily unit cap for the `youtube` source (D-YT3)            |
 
 `features.youtube` is on only when the switch is set and the key is present.
 
@@ -86,7 +88,7 @@ Against a fake HTTP client: both profile filters, hidden subscriber counts, publ
 Built, behind `YOUTUBE_ENABLED` (off; `features.youtube` also needs `YOUTUBE_API_KEY`):
 
 - the platform (migration `0022` widens the platform checks), the handle rules of 4.1, and `follows: 'membership'`, so the re-check engine reads no performer profile;
-- the `youtube` source of 4.2, assembled only with the key, in the profile and follows orders and in `confirmSameSource`, with the daily cap `YOUTUBE_DAILY_UNITS` (default 9,000 units);
+- the `youtube` source of 4.2, assembled only with the key, in the profile and follows orders and in `confirmSameSource`, with the daily cap `YOUTUBE_DAILY_UNITS` (default 4,500 units);
 - linking through the verification pool (platform `youtube`), with one eligibility rule, public subscriptions, and its Arabic steps on the eligibility screen;
 - campaigns with subscribe targets only, given as `@handle` or a channel URL and resolved to the channel id; `youtube_follow_only` for a like target;
 - screens: YouTube in the platform picker and campaign tabs when live, subscribe labels and instructions on task cards and pages, channel links (`/@handle` or `/channel/<id>`), and the claim page linking to the verification account on its own platform;
