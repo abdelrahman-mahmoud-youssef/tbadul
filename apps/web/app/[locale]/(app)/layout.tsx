@@ -5,14 +5,5 @@ import { redirectToSignIn } from '@/lib/sign-in-redirect';
 export default async function SignedInLayout({ children }: LayoutProps<'/[locale]'>) {
   const session = await currentSession();
   if (session === null) return redirectToSignIn();
-  return (
-    <AppShell
-      role={session.user.role}
-      exchange={session.exchange}
-      notifications={session.features.notifications}
-      settings={session.features.settings}
-    >
-      {children}
-    </AppShell>
-  );
+  return <AppShell session={session}>{children}</AppShell>;
 }

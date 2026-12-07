@@ -1,6 +1,6 @@
 # UX reference analysis
 
-The signed-in screens of tfa3al.com, an Arabic engagement marketplace, compared with ours. The inputs are signed-in screenshots of the reference at 1920 px and its public pages (`/`, `/terms`, `/guide`), read on 2026-12-07 without signing in or automating anything there. The notes cover layout, information architecture, flows and interaction patterns only. Our name, mark, palette, icons and every word of copy stay our own; no text or image from the reference is reproduced here or in the app.
+The signed-in screens of tfa3al.com, an Arabic engagement marketplace, compared with ours. The inputs are signed-in screenshots of the reference at 1920 px and its public pages (`/`, `/terms`, `/guide`), read on 2026-12-07 without signing in or automating anything there. The notes cover layout, information architecture, flows and interaction patterns only. Our name, mark, icons and every word of copy stay our own; no text or image from the reference is reproduced here or in the app. The palette follows the reference's style, a vivid blue on white and cool grey, chosen by the client; the mark and its colours are ours and do not resemble the reference's logo.
 
 ## 1. Screens
 
@@ -111,7 +111,7 @@ The signed-in screens of tfa3al.com, an Arabic engagement marketplace, compared 
 
 ### 1.7 Copy tone
 
-- Body copy is colloquial Egyptian Arabic in the second person. Headings are short and benefit-led. Rules carry a one-line reason.
+- Body copy is colloquial Egyptian Arabic in the second person. Our copy follows the same register: every string in `messages/ar.json` is written fresh in Egyptian Arabic, with security, money and legal meaning kept exact. Headings are short and benefit-led. Rules carry a one-line reason.
 - Legal text is formal and numbered.
 - There are no emoji outside the illustrative demo. Numbers are Western digits, and money is in US dollars with up to five decimals in the wallet.
 

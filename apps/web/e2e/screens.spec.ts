@@ -11,7 +11,7 @@ const viewports = [
 
 const themes = ['light', 'dark'] as const;
 
-const background = { light: 'rgb(244, 236, 221)', dark: 'rgb(15, 27, 27)' } as const;
+const background = { light: 'rgb(244, 246, 251)', dark: 'rgb(11, 18, 32)' } as const;
 
 for (const screen of screens) {
   for (const theme of themes) {

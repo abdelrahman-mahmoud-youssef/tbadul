@@ -16,6 +16,7 @@ export function SignOutButton({ label, home }: SignOutButtonProps) {
   return (
     <Button
       variant="ghost"
+      className="w-full justify-start"
       disabled={pending}
       onClick={() => {
         startTransition(async () => {
@@ -27,7 +28,7 @@ export function SignOutButton({ label, home }: SignOutButtonProps) {
       }}
     >
       <LogOut aria-hidden="true" className="rtl:-scale-x-100" />
-      <span className="max-md:sr-only">{label}</span>
+      {label}
     </Button>
   );
 }

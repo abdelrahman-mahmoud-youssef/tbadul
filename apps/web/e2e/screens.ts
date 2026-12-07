@@ -14,6 +14,7 @@ export const screens: readonly Screen[] = [
   { name: 'sign-in', path: '/sign-in', heading: messages.signIn.title },
   { name: 'sign-up', path: '/sign-up', heading: messages.signUp.title },
   { name: 'not-found', path: '/no-such-page', heading: messages.notFound.title, status: 404 },
+  { name: 'home', path: '/home', heading: messages.home.title, as: 'user' },
   { name: 'accounts', path: '/accounts', heading: messages.accounts.title, as: 'user' },
   { name: 'admin', path: '/admin', heading: messages.admin.title, as: 'admin' },
   {

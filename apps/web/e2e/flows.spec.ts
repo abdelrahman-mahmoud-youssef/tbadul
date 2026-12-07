@@ -53,6 +53,7 @@ test('signs out back to the landing page', async ({ page }) => {
   await signInAs(page.request, 'user');
   await page.goto('/accounts');
 
+  await page.getByRole('button', { name: messages.shell.user.menu }).click();
   await page.getByRole('button', { name: messages.auth.signOut }).click();
 
   await expect(page).toHaveURL('/');

@@ -1,7 +1,9 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { CredentialsPage } from '@/features/auth/credentials-page';
 import { localizedPath } from '@/i18n/paths';
+import { redirect } from 'next/navigation';
 import { destinationOf } from '@/lib/destination';
+import { signedIn } from '@/lib/session';
 
 export default async function SignInPage({ searchParams }: PageProps<'/[locale]/sign-in'>) {
   const [t, locale, { next }] = await Promise.all([
@@ -9,7 +11,8 @@ export default async function SignInPage({ searchParams }: PageProps<'/[locale]/
     getLocale(),
     searchParams,
   ]);
-  const destination = destinationOf(next, localizedPath('/accounts', locale));
+  const destination = destinationOf(next, localizedPath('/home', locale));
+  if (await signedIn()) redirect(destination);
   return (
     <CredentialsPage
       screen={{

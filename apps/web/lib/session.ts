@@ -13,6 +13,14 @@ export const currentSession = cache(async (): Promise<MeResponse | null> => {
   }
 });
 
+export const signedIn = async (): Promise<boolean> => {
+  try {
+    return (await currentSession()) !== null;
+  } catch {
+    return false;
+  }
+};
+
 export const exchangeSession = async (): Promise<MeResponse> => {
   const session = await currentSession();
   if (session?.exchange !== true) notFound();

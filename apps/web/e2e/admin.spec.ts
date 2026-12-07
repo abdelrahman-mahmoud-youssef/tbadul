@@ -35,6 +35,7 @@ test('enrols an admin in two-factor and asks for the code at the next sign-in', 
   await page.getByRole('button', { name: twoFactor.confirm }).click();
   await expect(page.getByRole('heading', { name: twoFactor.enabledTitle })).toBeVisible();
 
+  await page.getByRole('button', { name: messages.shell.user.menu }).click();
   await page.getByRole('button', { name: messages.auth.signOut }).click();
   await expect(page).toHaveURL('/');
   await page.goto('/sign-in');
@@ -47,7 +48,7 @@ test('enrols an admin in two-factor and asks for the code at the next sign-in', 
   await page.getByLabel(messages.credentials.codeLabel).fill(code);
   await page.getByRole('button', { name: messages.credentials.codeSubmit }).click();
 
-  await expect(page).toHaveURL('/accounts');
+  await expect(page).toHaveURL('/home');
 });
 
 test('sends an admin without two-factor to enrol before money screens', async ({ page }) => {

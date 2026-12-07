@@ -7,14 +7,5 @@ export default async function AdminLayout({ children }: LayoutProps<'/[locale]'>
   const session = await currentSession();
   if (session === null) return redirectToSignIn();
   if (session.user.role !== 'admin') notFound();
-  return (
-    <AppShell
-      role={session.user.role}
-      exchange={session.exchange}
-      notifications={session.features.notifications}
-      settings={session.features.settings}
-    >
-      {children}
-    </AppShell>
-  );
+  return <AppShell session={session}>{children}</AppShell>;
 }

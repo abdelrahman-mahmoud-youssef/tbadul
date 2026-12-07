@@ -28,17 +28,15 @@ const signIn = async (page: Page, email: string, secret = password) => {
   await page.getByRole('button', { name: messages.signIn.submit }).click();
 };
 
-test('registers, lands on the accounts page and keeps the session across a reload', async ({
+test('registers, lands on the home page and keeps the session across a reload', async ({
   page,
 }) => {
   await register(page, `${randomUUID()}@example.test`);
 
-  await expect(page).toHaveURL('/accounts');
-  await expect(
-    page.getByRole('heading', { level: 1, name: messages.accounts.title }),
-  ).toBeVisible();
+  await expect(page).toHaveURL('/home');
+  await expect(page.getByRole('heading', { level: 1, name: messages.home.title })).toBeVisible();
   await page.reload();
-  await expect(page).toHaveURL('/accounts');
+  await expect(page).toHaveURL('/home');
 });
 
 test('refuses a confirmation that differs from the password', async ({ page }) => {
@@ -61,7 +59,7 @@ test('refuses a confirmation that differs from the password', async ({ page }) =
 test('refuses an email that is already registered', async ({ page, context }) => {
   const email = `${randomUUID()}@example.test`;
   await register(page, email);
-  await expect(page).toHaveURL('/accounts');
+  await expect(page).toHaveURL('/home');
   await context.clearCookies();
 
   await register(page, email);
@@ -77,7 +75,7 @@ test('refuses a wrong password in Arabic and signs in with the correct one', asy
 }) => {
   const email = `${randomUUID()}@example.test`;
   await register(page, email);
-  await expect(page).toHaveURL('/accounts');
+  await expect(page).toHaveURL('/home');
   await context.clearCookies();
   await page.goto('/sign-in');
 
@@ -88,26 +86,27 @@ test('refuses a wrong password in Arabic and signs in with the correct one', asy
   await audit(page, 'sign-in-error');
 
   await signIn(page, email);
-  await expect(page).toHaveURL('/accounts');
+  await expect(page).toHaveURL('/home');
 });
 
 test('signs out and signs back in', async ({ page }) => {
   const email = `${randomUUID()}@example.test`;
   await register(page, email);
-  await expect(page).toHaveURL('/accounts');
+  await expect(page).toHaveURL('/home');
 
+  await page.getByRole('button', { name: messages.shell.user.menu }).click();
   await page.getByRole('button', { name: messages.auth.signOut }).click();
   await expect(page).toHaveURL('/');
   await page.goto('/sign-in');
   await signIn(page, email);
 
-  await expect(page).toHaveURL('/accounts');
+  await expect(page).toHaveURL('/home');
 });
 
 test('returns to the page that was asked for after signing in', async ({ page, context }) => {
   const email = `${randomUUID()}@example.test`;
   await register(page, email);
-  await expect(page).toHaveURL('/accounts');
+  await expect(page).toHaveURL('/home');
   await context.clearCookies();
 
   await page.goto('/accounts/link');
@@ -121,13 +120,14 @@ test('returns to the page that was asked for after signing in', async ({ page, c
 test('ignores a next address that leaves the site', async ({ page }) => {
   const email = `${randomUUID()}@example.test`;
   await register(page, email);
-  await expect(page).toHaveURL('/accounts');
+  await expect(page).toHaveURL('/home');
+  await page.getByRole('button', { name: messages.shell.user.menu }).click();
   await page.getByRole('button', { name: messages.auth.signOut }).click();
 
   await page.goto('/sign-in?next=https%3A%2F%2Fexample.com');
   await signIn(page, email);
 
-  await expect(page).toHaveURL('/accounts');
+  await expect(page).toHaveURL('/home');
 });
 
 test('answers a refused sign-in attempt with the rate-limit message', async ({ page }) => {
