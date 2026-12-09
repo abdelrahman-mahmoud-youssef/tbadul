@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { claim } from './claims.ts';
-import { isoTime, platform, userRole } from './vocabulary.ts';
+import { isoTime, platform, ruleName, userRole } from './vocabulary.ts';
 import { wallet } from './wallet.ts';
 
 const off = z.boolean().default(false);
@@ -16,6 +16,7 @@ export const features = z.object({
   telegram: off,
   youtube: off,
   walletTransfer: off,
+  accountHide: off,
 });
 export type Features = z.infer<typeof features>;
 
@@ -36,7 +37,12 @@ export const meResponse = z.object({
 });
 export type MeResponse = z.infer<typeof meResponse>;
 
-export const linkedAccount = z.object({ handle: z.string(), linkedAt: isoTime, claimId: z.uuid() });
+export const linkedAccount = z.object({
+  handle: z.string(),
+  linkedAt: isoTime,
+  claimId: z.uuid(),
+  hidden: z.boolean(),
+});
 export type LinkedAccount = z.infer<typeof linkedAccount>;
 
 export const platformAccounts = z.object({
@@ -45,11 +51,17 @@ export const platformAccounts = z.object({
   used: z.number().int().nonnegative(),
   accounts: z.array(linkedAccount),
   openClaims: z.array(claim),
+  rules: z.array(
+    z.object({ rule: ruleName, threshold: z.number().int().nonnegative().optional() }),
+  ),
 });
 export type PlatformAccounts = z.infer<typeof platformAccounts>;
 
 export const linkedAccountsResponse = z.object({ platforms: z.array(platformAccounts) });
 export type LinkedAccountsResponse = z.infer<typeof linkedAccountsResponse>;
+
+export const hideRequest = z.object({ hidden: z.boolean() });
+export type HideRequest = z.infer<typeof hideRequest>;
 
 export const telegramLink = z.object({ url: z.url(), expiresAt: isoTime });
 export type TelegramLink = z.infer<typeof telegramLink>;

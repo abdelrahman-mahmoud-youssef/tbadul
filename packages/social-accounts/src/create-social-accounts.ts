@@ -1,3 +1,7 @@
+import {
+  hideLinkedAccountWith,
+  type HideLinkedAccount,
+} from './application/hide-linked-account.ts';
 import type { Clock, Verifier } from '@engagement-exchange/verification';
 import { z } from 'zod';
 import {
@@ -80,6 +84,7 @@ export interface SocialAccounts {
   readonly getAccountClaim: GetAccountClaim;
   readonly cancelAccountClaim: CancelAccountClaim;
   readonly removeLinkedAccount: RemoveLinkedAccount;
+  readonly hideLinkedAccount: HideLinkedAccount;
   readonly listLinkedAccounts: ListLinkedAccounts;
 }
 
@@ -107,6 +112,7 @@ export const createSocialAccounts = (
     getAccountClaim: getAccountClaimWith(useCaseDeps),
     cancelAccountClaim: cancelAccountClaimWith(useCaseDeps),
     removeLinkedAccount: removeLinkedAccountWith(useCaseDeps),
+    hideLinkedAccount: hideLinkedAccountWith(useCaseDeps),
     listLinkedAccounts: listLinkedAccountsWith(useCaseDeps),
   };
 };

@@ -106,8 +106,16 @@ export const inMemoryClaimRepository = (): AccountClaimRepository => {
         accountId: claim.accountId,
         linkedAt,
         claimId: claim.id,
+        hidden: false,
       });
       return Promise.resolve(ok(store(claim)));
+    },
+    setHidden: (claimId, hiddenAt) => {
+      const index = links.findIndex((link) => link.claimId === claimId);
+      const link = links[index];
+      if (link === undefined) return Promise.resolve(false);
+      links[index] = { ...link, hidden: hiddenAt !== null };
+      return Promise.resolve(true);
     },
   };
 };

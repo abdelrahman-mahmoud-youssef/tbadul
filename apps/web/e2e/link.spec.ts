@@ -26,7 +26,8 @@ test('shows an empty accounts page with five free slots and a link button', asyn
 
   await expect(page.getByText(messages.accounts.emptyTitle)).toBeVisible();
   await expect(page.getByRole('meter')).toHaveAttribute('aria-valuenow', '0');
-  await expect(page.getByRole('link', { name: messages.accounts.linkAction })).toBeVisible();
+  await expect(page.getByLabel(messages.link.accountLabel)).toBeVisible();
+  await expect(page.getByText(messages.accounts.rules.title)).toBeVisible();
   await audit(page, 'accounts-empty');
 });
 
@@ -76,6 +77,13 @@ test('links an eligible account: not found yet, cooldown, then verified', async 
   await expect(page.getByText(`@${handle}`)).toBeVisible();
   await expect(page.getByRole('meter')).toHaveAttribute('aria-valuenow', '1');
   await audit(page, 'accounts-linked');
+
+  await page.getByRole('button', { name: messages.accounts.hide }).click();
+  await expect(page.getByText(messages.accounts.done.hidden)).toBeVisible();
+  await expect(page.getByText(messages.accounts.status.hidden)).toBeVisible();
+  await expect(page.getByRole('meter')).toHaveAttribute('aria-valuenow', '1');
+  await page.getByRole('button', { name: messages.accounts.show }).click();
+  await expect(page.getByText(messages.accounts.done.shown)).toBeVisible();
 });
 
 test('shows the server cooldown when verifying twice in a row', async ({ page }) => {
@@ -105,8 +113,8 @@ test('resumes an open claim after a reload and from the accounts list', async ({
   await expect(followTitle(page)).toBeVisible();
 
   await page.goto('/accounts');
-  await expect(page.getByText(messages.accounts.openTitle)).toBeVisible();
-  await page.getByRole('link', { name: new RegExp(handle) }).click();
+  await expect(page.getByText(messages.accounts.status.awaiting)).toBeVisible();
+  await page.getByRole('link', { name: messages.accounts.continue }).click();
   await expect(page).toHaveURL(claimUrl);
   await audit(page, 'accounts-open-claim');
 });

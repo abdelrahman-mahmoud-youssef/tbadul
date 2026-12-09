@@ -25,10 +25,12 @@ export const presentPlatformAccounts = (accounts: PlatformAccounts): PlatformAcc
   platform: accounts.platform,
   limit: accounts.limit,
   used: accounts.used,
-  accounts: accounts.accounts.map(({ handle, linkedAt, claimId }) => ({
+  accounts: accounts.accounts.map(({ handle, linkedAt, claimId, hidden }) => ({
     handle: handle.value,
     linkedAt: iso(linkedAt),
     claimId,
+    hidden,
   })),
   openClaims: accounts.openClaims.map(presentClaim),
+  rules: [...accounts.rules],
 });

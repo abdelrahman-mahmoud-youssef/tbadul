@@ -31,6 +31,7 @@ const me = {
     telegram: false,
     youtube: false,
     walletTransfer: false,
+    accountHide: false,
   },
 };
 

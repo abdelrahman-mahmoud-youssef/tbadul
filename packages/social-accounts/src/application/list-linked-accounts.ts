@@ -2,7 +2,9 @@ import { platforms, type Platform } from '@engagement-exchange/verification';
 import type { AccountClaim } from '../domain/claim.ts';
 import type { UserId } from '../domain/ids.ts';
 import type { LinkedAccount } from '../domain/linked-account.ts';
+import { ruleSummariesFor, type RuleSummary } from '../domain/platform-rules.ts';
 import type { UseCaseDeps } from './deps.ts';
+import { eligibilityConfigFor } from './start-account-claim.ts';
 
 export interface PlatformAccounts {
   readonly platform: Platform;
@@ -10,6 +12,7 @@ export interface PlatformAccounts {
   readonly used: number;
   readonly accounts: readonly LinkedAccount[];
   readonly openClaims: readonly AccountClaim[];
+  readonly rules: readonly RuleSummary[];
 }
 
 export type ListLinkedAccounts = (input: {
@@ -27,6 +30,7 @@ export const listLinkedAccountsWith =
         used: await deps.repository.countHeld(userId, platform, now),
         accounts: await deps.repository.listLinked(userId, platform),
         openClaims: await deps.repository.listOpen(userId, platform, now),
+        rules: ruleSummariesFor(platform, eligibilityConfigFor(deps, platform)),
       })),
     );
   };

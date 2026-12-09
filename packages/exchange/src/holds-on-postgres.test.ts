@@ -52,6 +52,7 @@ import { drizzleNotifier } from './adapters/notifications/drizzle-notifications.
 import { invariantIds, type InvariantResult } from './ports/reconciliation/invariant-store.ts';
 import type { ExchangeVerifier } from './ports/verifier.ts';
 import { corruptions, withoutRules } from './testing/reconciliation/corrupt.ts';
+import { hideLinked } from './testing/hide-linked.ts';
 import { insertRequestedPayout } from './testing/requested-payout.ts';
 
 type Answer =
@@ -1322,6 +1323,35 @@ describe.skipIf(databaseUrl === null)(
         exchange.wallet.transfer({ userId, amountMinor: 1_000n, key: randomUUID() }),
       ).resolves.toEqual({ ok: false, error: { kind: 'withdrawals_frozen' } });
       await expect(exchange.reconcile()).resolves.toMatchObject({ ok: true });
+    });
+
+    it('keeps a hidden account out of the feed and new reservations but finishes its open task', async () => {
+      const { targetId } = await fundedCampaign(2);
+      const p = await performer();
+      answers.set(p.handle, unfollowed);
+      const reserved = await exchange.tasks.reserve({
+        userId: p.userId,
+        targetId,
+        claimId: p.claimId,
+      });
+      if (!reserved.ok) throw new Error(JSON.stringify(reserved.error));
+
+      const { targetId: other } = await fundedCampaign(1);
+      const visible = await exchange.tasks.feed({ userId: p.userId, limit: 500 });
+      await hideLinked(db, p.claimId);
+      const feed = await exchange.tasks.feed({ userId: p.userId, limit: 500 });
+      answers.set(p.handle, verified);
+      const submitted = await exchange.tasks.submit(reserved.value.id, p.userId);
+      const refused = await exchange.tasks.reserve({
+        userId: p.userId,
+        targetId: other,
+        claimId: p.claimId,
+      });
+
+      expect(visible.map((task) => task.id)).toContain(other);
+      expect(feed).toEqual([]);
+      expect(submitted).toMatchObject({ ok: true, value: { outcome: 'verified' } });
+      expect(refused).toMatchObject({ ok: false, error: { kind: 'not_eligible' } });
     });
 
     it('reports each invariant that a corrupted ledger or schedule breaks', async () => {

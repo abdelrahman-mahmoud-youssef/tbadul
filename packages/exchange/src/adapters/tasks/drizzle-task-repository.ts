@@ -9,7 +9,7 @@ import {
   taskExclusions,
 } from '@engagement-exchange/db';
 import type { Executor } from '@engagement-exchange/ledger';
-import { and, count, desc, eq, gte, inArray, lt, lte, ne, sql } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, isNull, lt, lte, ne, sql } from 'drizzle-orm';
 import type { Reservation, TaskTarget } from '../../domain/tasks/reservation.ts';
 import type { ReservationView, TaskReader, TaskStore } from '../../ports/tasks/task-repository.ts';
 
@@ -175,6 +175,7 @@ export const drizzleTaskReader = (db: Executor): TaskReader => {
             sql`${campaignTargets.platform} in (
               select ${linkedAccounts.platform} from ${linkedAccounts}
               where ${linkedAccounts.userId} = ${userId} and ${linkedAccounts.status} = 'active'
+                and ${linkedAccounts.hiddenAt} is null
             )`,
             sql`(${campaignTargets.targetAccountId} is null or ${campaignTargets.targetAccountId} not in (
               select ${linkedAccounts.platformAccountId} from ${linkedAccounts}
@@ -229,7 +230,7 @@ export const drizzleTaskReader = (db: Executor): TaskReader => {
         .where(
           and(
             'claimId' in ref
-              ? eq(linkedAccounts.claimId, ref.claimId)
+              ? and(eq(linkedAccounts.claimId, ref.claimId), isNull(linkedAccounts.hiddenAt))
               : eq(linkedAccounts.id, ref.linkedAccountId),
             eq(linkedAccounts.userId, userId),
             eq(linkedAccounts.status, 'active'),

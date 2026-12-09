@@ -24,6 +24,7 @@ export const linkedAccounts = pgTable(
     status: text('status', { enum: linkStatuses }).notNull(),
     linkedAt: timestamptz('linked_at').notNull(),
     revokedAt: timestamptz('revoked_at'),
+    hiddenAt: timestamptz('hidden_at'),
     claimId: uuid('claim_id')
       .notNull()
       .references(() => accountClaims.id),

@@ -247,6 +247,9 @@ describe.skipIf(databaseUrl === null)('drizzleClaimRepository', () => {
     await seed(repository, openClaim(user, verifyWith, now));
     await own(repository, await claimOf());
 
+    const hidden = await repository.setHidden(later.id, now);
+
+    expect(hidden).toBe(true);
     await expect(repository.listLinked(user, 'tiktok')).resolves.toEqual(
       [earlier, later].map((claim) => ({
         platform: 'tiktok',
@@ -254,6 +257,7 @@ describe.skipIf(databaseUrl === null)('drizzleClaimRepository', () => {
         accountId: claim.accountId,
         linkedAt: claim.startedAt,
         claimId: claim.id,
+        hidden: claim === later,
       })),
     );
   });

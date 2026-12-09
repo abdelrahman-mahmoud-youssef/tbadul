@@ -14,10 +14,7 @@ import {
 } from '../domain/claim.ts';
 import type { ClaimError } from '../domain/claim-error.ts';
 import { evaluateEligibility } from '../domain/eligibility.ts';
-import {
-  instagramEligibilityRules,
-  youtubeEligibilityRules,
-} from '../domain/instagram-eligibility.ts';
+import { rulesFor } from '../domain/platform-rules.ts';
 import type { ProfileFacts } from '../domain/profile-facts.ts';
 import { claimId, type UserId } from '../domain/ids.ts';
 import type { UseCaseDeps } from './deps.ts';
@@ -61,27 +58,11 @@ const pickVerificationAccount = async (
   return { kind: 'exhausted' };
 };
 
-const eligibilityFor = (
-  deps: UseCaseDeps,
-  platform: Platform,
-  facts: ProfileFacts,
-  now: number,
-) => {
-  switch (platform) {
-    case 'instagram':
-      return evaluateEligibility(
-        facts,
-        now,
-        deps.policy.instagramEligibility,
-        instagramEligibilityRules,
-      );
-    case 'youtube':
-      return evaluateEligibility(facts, now, deps.policy.eligibility, youtubeEligibilityRules);
-    case 'tiktok':
-    case 'telegram':
-      return evaluateEligibility(facts, now, deps.policy.eligibility);
-  }
-};
+export const eligibilityConfigFor = (deps: UseCaseDeps, platform: Platform) =>
+  platform === 'instagram' ? deps.policy.instagramEligibility : deps.policy.eligibility;
+
+const eligibilityFor = (deps: UseCaseDeps, platform: Platform, facts: ProfileFacts, now: number) =>
+  evaluateEligibility(facts, now, eligibilityConfigFor(deps, platform), rulesFor(platform));
 
 export const startAccountClaimWith =
   (deps: UseCaseDeps): StartAccountClaim =>

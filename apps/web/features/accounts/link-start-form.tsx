@@ -21,9 +21,10 @@ interface LinkStartFormProps {
   readonly platform: Platform;
   readonly copy: LinkStartCopy;
   readonly claimPath: string;
+  readonly inline?: boolean;
 }
 
-export function LinkStartForm({ platform, copy, claimPath }: LinkStartFormProps) {
+export function LinkStartForm({ platform, copy, claimPath, inline = false }: LinkStartFormProps) {
   const router = useRouter();
   const errors = useErrorCopy();
   const id = useId();
@@ -62,7 +63,12 @@ export function LinkStartForm({ platform, copy, claimPath }: LinkStartFormProps)
   };
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-5">
+    <form
+      onSubmit={submit}
+      className={
+        inline ? 'grid gap-3 sm:grid-cols-[1fr_auto] sm:items-start' : 'flex flex-col gap-5'
+      }
+    >
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-account`} className="font-medium">
           {copy.label}

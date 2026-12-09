@@ -7,4 +7,5 @@ export interface LinkedAccount {
   readonly accountId: AccountId;
   readonly linkedAt: number;
   readonly claimId: ClaimId;
+  readonly hidden: boolean;
 }

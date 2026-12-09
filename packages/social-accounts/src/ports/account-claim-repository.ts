@@ -25,4 +25,5 @@ export interface AccountClaimRepository {
   save(claim: AccountClaim): Promise<Result<AccountClaim, SaveClaimError>>;
   verify(claim: AccountClaim, linkedAt: number): Promise<Result<AccountClaim, VerifyClaimError>>;
   revoke(claim: AccountClaim, revokedAt: number): Promise<Result<AccountClaim, SaveClaimError>>;
+  setHidden(claimId: ClaimId, hiddenAt: number | null): Promise<boolean>;
 }

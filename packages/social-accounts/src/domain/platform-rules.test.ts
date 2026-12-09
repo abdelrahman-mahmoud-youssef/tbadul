@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateEligibility, type EligibilityConfig } from './eligibility.ts';
-import { instagramEligibilityRules, youtubeEligibilityRules } from './instagram-eligibility.ts';
+import { rulesFor } from './platform-rules.ts';
 import type { ProfileFacts } from './profile-facts.ts';
 
 const day = 86_400_000;
@@ -20,7 +20,7 @@ const good: ProfileFacts = {
 };
 
 const rulesOf = (facts: ProfileFacts) =>
-  evaluateEligibility(facts, now, config, instagramEligibilityRules).results.map(
+  evaluateEligibility(facts, now, config, rulesFor('instagram')).results.map(
     (result) => result.rule,
   );
 
@@ -32,7 +32,7 @@ describe('Instagram eligibility', () => {
       'min_posts',
       'recent_activity',
     ]);
-    expect(evaluateEligibility(good, now, config, instagramEligibilityRules).eligible).toBe(true);
+    expect(evaluateEligibility(good, now, config, rulesFor('instagram')).eligible).toBe(true);
   });
 
   it('refuses a private account, too few followers or posts, and an inactive one', () => {
@@ -41,7 +41,7 @@ describe('Instagram eligibility', () => {
       { ...good, followerCount: 49 },
       { ...good, videoCount: 2 },
       { ...good, latestPostAt: now - 91 * day },
-    ].map((facts) => evaluateEligibility(facts, now, config, instagramEligibilityRules).eligible);
+    ].map((facts) => evaluateEligibility(facts, now, config, rulesFor('instagram')).eligible);
 
     expect(refused).toEqual([false, false, false, false]);
   });
@@ -53,7 +53,7 @@ describe('Instagram eligibility', () => {
       videoCount: 3,
     };
 
-    const report = evaluateEligibility(withoutActivity, now, config, instagramEligibilityRules);
+    const report = evaluateEligibility(withoutActivity, now, config, rulesFor('instagram'));
 
     expect(report.eligible).toBe(true);
     expect(report.results.at(-1)).toEqual({
@@ -72,7 +72,7 @@ describe('YouTube eligibility', () => {
       { ...viewer, followingVisible: true },
       now,
       config,
-      youtubeEligibilityRules,
+      rulesFor('youtube'),
     );
 
     expect(report).toMatchObject({
@@ -86,7 +86,7 @@ describe('YouTube eligibility', () => {
       { ...viewer, followingVisible: false },
       now,
       config,
-      youtubeEligibilityRules,
+      rulesFor('youtube'),
     );
 
     expect(report).toMatchObject({

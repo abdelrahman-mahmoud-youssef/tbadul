@@ -199,6 +199,7 @@ export const drizzleClaimRepository = (db: Database): AccountClaimRepository => 
         numericId: platformAccounts.numericId,
         linkedAt: linkedAccounts.linkedAt,
         claimId: linkedAccounts.claimId,
+        hiddenAt: linkedAccounts.hiddenAt,
       })
       .from(linkedAccounts)
       .innerJoin(platformAccounts, eq(platformAccounts.id, linkedAccounts.platformAccountId))
@@ -217,6 +218,7 @@ export const drizzleClaimRepository = (db: Database): AccountClaimRepository => 
       accountId: accountOf(platform, row),
       linkedAt: row.linkedAt.getTime(),
       claimId: claimId(row.claimId),
+      hidden: row.hiddenAt !== null,
     }));
   },
   listOpen: (user, platform, now) =>
@@ -303,6 +305,14 @@ export const drizzleClaimRepository = (db: Database): AccountClaimRepository => 
         .where(and(eq(linkedAccounts.claimId, claim.id), eq(linkedAccounts.status, 'active')));
       return ok(stored(claim));
     }),
+  setHidden: async (id, hiddenAt) => {
+    const updated = await db
+      .update(linkedAccounts)
+      .set({ hiddenAt: hiddenAt === null ? null : new Date(hiddenAt) })
+      .where(and(eq(linkedAccounts.claimId, id), eq(linkedAccounts.status, 'active')))
+      .returning({ id: linkedAccounts.id });
+    return updated.length > 0;
+  },
   verify: async (claim, linkedAt) => {
     try {
       return await db.transaction(async (tx): Promise<Result<AccountClaim, VerifyClaimError>> => {

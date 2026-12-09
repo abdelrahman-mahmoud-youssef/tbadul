@@ -1,10 +1,12 @@
 import {
   claimIdParam,
   claimResponse,
+  hideRequest,
   linkedAccountsResponse,
   startClaimRequest,
   verifyClaimResponse,
   type ClaimResponse,
+  type HideRequest,
   type LinkedAccountsResponse,
   type StartClaimRequest,
   type VerifyClaimResponse,
@@ -19,6 +21,7 @@ import {
   Inject,
   Param,
   Post,
+  Patch,
   SerializeOptions,
 } from '@nestjs/common';
 import { Caller, type Principal } from '../auth/session.ts';
@@ -129,5 +132,23 @@ export class ClaimsController {
     });
     if (!removed.ok) throw claimFailure(removed.error);
     return { claim: presentClaim(removed.value) };
+  }
+
+  @Patch('linked-accounts/:id/hidden')
+  @HttpCode(200)
+  @SerializeOptions({ schema: hideRequest })
+  async hideLinked(
+    @Caller() caller: Principal,
+    @Param('id', { schema: claimIdParam }) id: string,
+    @Body({ schema: hideRequest }) body: HideRequest,
+  ): Promise<HideRequest> {
+    if (!this.features.accountHide) throw new ApiError({ code: 'not_found' });
+    const hidden = await this.social.hideLinkedAccount({
+      userId: caller.userId,
+      claimId: claimId(id),
+      hidden: body.hidden,
+    });
+    if (!hidden.ok) throw claimFailure(hidden.error);
+    return { hidden: hidden.value };
   }
 }

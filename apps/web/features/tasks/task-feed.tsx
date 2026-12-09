@@ -41,6 +41,7 @@ export async function TaskFeed({ filters }: { readonly filters: FeedFilters | un
   ]);
   const accounts = linked.platforms
     .flatMap((entry) => entry.accounts)
+    .filter((account) => !account.hidden)
     .map((account) => ({ claimId: account.claimId, handle: account.handle }));
 
   if (accounts.length === 0) {

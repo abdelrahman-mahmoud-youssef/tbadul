@@ -169,6 +169,13 @@
       "when": 1796850897094,
       "tag": "0023_two_wallets",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796855394488,
+      "tag": "0024_account_hide",
+      "breakpoints": true
     }
   ]
 }
