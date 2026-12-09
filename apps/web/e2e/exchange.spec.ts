@@ -261,6 +261,27 @@ test('moves earnings one way into the campaign balance and offers it when a draf
   await expect(campaignHistory.getByText(messages.exchange.entryKinds.transfer)).toBeVisible();
 });
 
+test('prices a service per thousand and fills the chosen reward into the form', async ({
+  browser,
+}) => {
+  const { page } = await advertiser(browser);
+  await page.goto('/campaigns/new');
+
+  const tiers = page.getByRole('navigation', { name: messages.campaigns.tiers.title });
+  await expect(
+    tiers.getByRole('link', { name: new RegExp(messages.campaigns.tiers.basic.name) }),
+  ).toHaveAttribute('aria-current', 'page');
+  await tiers.getByRole('link', { name: new RegExp(messages.campaigns.tiers.top.name) }).click();
+  await expect(page).toHaveURL(/tier=2/);
+  await expect(page.getByLabel(messages.campaigns.rewardLabel)).not.toHaveValue('');
+  await page
+    .getByRole('navigation', { name: messages.campaigns.service.title })
+    .getByRole('link', { name: new RegExp(messages.exchange.kinds.like) })
+    .click();
+  await expect(page).toHaveURL(/kind=like/);
+  await expect(page.getByLabel(messages.campaigns.kindLabel)).toHaveValue('like');
+});
+
 test('rings the bell for a credit and clears it when everything is read', async ({ browser }) => {
   const { page } = await advertiser(browser, '2500');
   await page.goto('/wallet');

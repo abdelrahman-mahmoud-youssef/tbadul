@@ -1,16 +1,16 @@
 import {
   errorCode,
-  pricingResponse,
   type ErrorCode,
   type Platform,
+  type PricingResponse,
+  type TargetKind,
 } from '@engagement-exchange/contracts';
 import { Plus, Trash2 } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { buttonVariants } from '@/components/ui/button';
 import { LocaleLink } from '@/i18n/locale-link';
 import { formatNumber } from '@/lib/format';
-import { formatMoney } from '@/lib/money';
-import { serverRequest } from '@/lib/server-api';
+import { formatMoney, poundsOf } from '@/lib/money';
 import { ShortBalanceLinks } from '@/components/wallet/short-balance-links';
 import { CampaignSummary } from './campaign-summary';
 import { createCampaign } from './create-campaign-action';
@@ -26,6 +26,10 @@ interface CampaignFormProps {
   readonly platform: Platform;
   readonly campaignMinor: string;
   readonly transfer: boolean;
+  readonly pricing: PricingResponse;
+  readonly kind: TargetKind;
+  readonly tier: number;
+  readonly rewardMinor: bigint;
 }
 
 const knownError = (
@@ -42,14 +46,19 @@ export async function CampaignForm({
   platform,
   campaignMinor,
   transfer,
+  pricing,
+  kind,
+  tier,
+  rewardMinor,
 }: CampaignFormProps) {
-  const [t, names, vocabulary, errors, pricing] = await Promise.all([
+  const [t, names, vocabulary, errors] = await Promise.all([
     getTranslations('campaigns'),
     getTranslations('platforms'),
     getTranslations('exchange'),
     getTranslations('errors'),
-    serverRequest(pricingResponse, '/campaigns/pricing'),
   ]);
+  const service = `platform=${platform}&kind=${kind}&tier=${String(tier)}`;
+  const rewardPounds = poundsOf(rewardMinor);
   const count = Math.min(Math.max(targets, 1), maxTargets);
   const failure = knownError(error);
   const likes = platform === 'tiktok';
@@ -60,7 +69,7 @@ export async function CampaignForm({
   ].join(' ');
 
   return (
-    <form action={createCampaign} className="flex flex-col gap-6">
+    <form key={service} action={createCampaign} className="flex flex-col gap-6">
       <input type="hidden" name="targets" value={count} />
       <input type="hidden" name="platform" value={platform} />
       <div className="flex flex-col gap-2">
@@ -84,7 +93,12 @@ export async function CampaignForm({
               <label htmlFor={`${prefix}-kind`} className="font-medium">
                 {t('kindLabel')}
               </label>
-              <select id={`${prefix}-kind`} name={`kind-${String(index)}`} className={inputClass}>
+              <select
+                id={`${prefix}-kind`}
+                name={`kind-${String(index)}`}
+                defaultValue={kind}
+                className={inputClass}
+              >
                 <option value="follow">{vocabulary('kinds.follow')}</option>
                 {likes && <option value="like">{vocabulary('kinds.like')}</option>}
               </select>
@@ -137,6 +151,7 @@ export async function CampaignForm({
                   inputMode="decimal"
                   autoComplete="off"
                   pattern="\d{1,12}([.,]\d{1,2})?"
+                  defaultValue={rewardPounds}
                   className={inputClass}
                 />
               </div>
@@ -148,7 +163,7 @@ export async function CampaignForm({
       <div className="flex flex-wrap gap-2">
         {count < maxTargets && (
           <LocaleLink
-            href={`/campaigns/new?platform=${platform}&targets=${String(count + 1)}`}
+            href={`/campaigns/new?${service}&targets=${String(count + 1)}`}
             className={buttonVariants({ variant: 'outline' })}
           >
             <Plus aria-hidden="true" />
@@ -157,7 +172,7 @@ export async function CampaignForm({
         )}
         {count > 1 && (
           <LocaleLink
-            href={`/campaigns/new?platform=${platform}&targets=${String(count - 1)}`}
+            href={`/campaigns/new?${service}&targets=${String(count - 1)}`}
             className={buttonVariants({ variant: 'ghost' })}
           >
             <Trash2 aria-hidden="true" />

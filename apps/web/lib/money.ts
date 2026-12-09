@@ -14,6 +14,9 @@ export const formatMinor = (minor: bigint): string => {
   return pounds.format(Number(`${sign}${whole.toString()}.${cents}`));
 };
 
+export const poundsOf = (minor: bigint): string =>
+  `${(minor / 100n).toString()}.${(minor % 100n).toString().padStart(2, '0')}`;
+
 export const formatMoney = (money: MoneyJson): string => formatMinor(BigInt(money.amountMinor));
 
 export const minorFromPounds = (input: string): bigint | undefined => {

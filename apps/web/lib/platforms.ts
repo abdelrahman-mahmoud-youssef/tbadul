@@ -50,3 +50,6 @@ export const platformFrom = (
   const parsed = platform.safeParse(value);
   return parsed.success && live.includes(parsed.data) ? parsed.data : 'tiktok';
 };
+
+export const campaignKindsOf = (platform: Platform): readonly TargetKind[] =>
+  platform === 'tiktok' ? ['follow', 'like'] : ['follow'];
