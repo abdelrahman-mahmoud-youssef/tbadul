@@ -1,35 +1,17 @@
-import { statementPage, walletResponse } from '@engagement-exchange/contracts';
+import type { Wallet } from '@engagement-exchange/contracts';
+import { ArrowUpLeft, Megaphone, Wallet as WalletIcon } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
-import { formatDateTime } from '@/lib/format';
-import { formatMinor, formatMoney } from '@/lib/money';
-import { serverRequest } from '@/lib/server-api';
+import { buttonVariants } from '@/components/ui/button';
+import { formatMoney } from '@/lib/money';
+import { WalletStatement } from './wallet-statement';
 
-const entryKinds = [
-  'adjust',
-  'fund',
-  'release',
-  'cancel_refund',
-  'sweep',
-  'payout_request',
-  'payout_fail',
-] as const;
+interface WalletOverviewProps {
+  readonly wallet: Wallet;
+  readonly withdrawals: boolean;
+}
 
-type EntryKind = (typeof entryKinds)[number];
-
-const isEntryKind = (kind: string): kind is EntryKind => entryKinds.some((known) => known === kind);
-
-export async function WalletOverview({ withdrawals }: { readonly withdrawals: boolean }) {
-  const [t, vocabulary, { wallet }, statement] = await Promise.all([
-    getTranslations('wallet'),
-    getTranslations('exchange'),
-    serverRequest(walletResponse, '/wallet'),
-    serverRequest(statementPage, '/wallet/entries?limit=50'),
-  ]);
-  const balances = [
-    { key: 'available', label: t('available'), money: wallet.available },
-    { key: 'pending', label: t('pending'), money: wallet.pending },
-    { key: 'committed', label: t('committed'), money: wallet.committed },
-  ] as const;
+export async function WalletOverview({ wallet, withdrawals }: WalletOverviewProps) {
+  const t = await getTranslations('wallet');
 
   return (
     <div className="flex flex-col gap-6">
@@ -38,56 +20,69 @@ export async function WalletOverview({ withdrawals }: { readonly withdrawals: bo
           {t('frozen')}
         </p>
       )}
-      <dl className="grid gap-3 sm:grid-cols-3">
-        {balances.map((balance) => (
-          <div
-            key={balance.key}
-            className="flex flex-col gap-1 rounded-2xl border border-border bg-card p-5"
-          >
-            <dt className="text-muted-foreground">{balance.label}</dt>
-            <dd className="text-2xl font-bold">{formatMoney(balance.money)}</dd>
+      <div className="grid gap-4 md:grid-cols-2">
+        <section
+          aria-labelledby="campaign-wallet"
+          className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5"
+        >
+          <div className="flex flex-col gap-1">
+            <h2 id="campaign-wallet" className="flex items-center gap-2 text-lg font-bold">
+              <Megaphone aria-hidden="true" className="size-5 text-primary" />
+              {t('campaignTitle')}
+            </h2>
+            <p className="text-muted-foreground">{t('campaignLead')}</p>
           </div>
-        ))}
-      </dl>
-
-      <section aria-labelledby="statement-title" className="flex flex-col gap-3">
-        <h2 id="statement-title" className="text-lg font-bold">
-          {t('statementTitle')}
-        </h2>
-        {statement.items.length === 0 ? (
-          <p className="text-muted-foreground">{t('statementEmpty')}</p>
-        ) : (
-          <ul className="flex flex-col divide-y divide-border rounded-2xl border border-border bg-card">
-            {statement.items.map((line) => (
-              <li key={line.id} className="flex flex-wrap items-center justify-between gap-2 p-4">
-                <div className="flex flex-col">
-                  <span>
-                    {isEntryKind(line.kind) ? vocabulary(`entryKinds.${line.kind}`) : line.kind}
-                  </span>
-                  <span className="text-sm text-muted-foreground">
-                    {formatDateTime(line.postedAt)}
-                  </span>
-                </div>
-                <span dir="ltr" className="font-bold">
-                  {formatMinor(BigInt(line.amountMinor))}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <section className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-5">
-          <h2 className="font-bold">{t('topUpTitle')}</h2>
-          <p className="text-muted-foreground">{t('topUpBody')}</p>
+          <dl className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1">
+              <dt className="text-muted-foreground">{t('campaignAvailable')}</dt>
+              <dd className="text-2xl font-bold text-primary">{formatMoney(wallet.campaign)}</dd>
+            </div>
+            <div className="flex flex-col gap-1">
+              <dt className="text-muted-foreground">{t('committed')}</dt>
+              <dd className="text-2xl font-bold">{formatMoney(wallet.committed)}</dd>
+            </div>
+          </dl>
+          <div id="top-up" className="flex flex-col gap-1 rounded-xl bg-secondary p-4">
+            <h3 className="font-bold text-secondary-foreground">{t('topUpTitle')}</h3>
+            <p className="text-secondary-foreground">{t('topUpBody')}</p>
+          </div>
+          <WalletStatement wallet="campaign" />
         </section>
-        {!withdrawals && (
-          <section className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-5">
-            <h2 className="font-bold">{t('payoutTitle')}</h2>
-            <p className="text-muted-foreground">{t('payoutBody')}</p>
-          </section>
-        )}
+
+        <section
+          aria-labelledby="earnings-wallet"
+          className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5"
+        >
+          <div className="flex flex-col gap-1">
+            <h2 id="earnings-wallet" className="flex items-center gap-2 text-lg font-bold">
+              <WalletIcon aria-hidden="true" className="size-5 text-primary" />
+              {t('earningsTitle')}
+            </h2>
+            <p className="text-muted-foreground">{t('earningsLead')}</p>
+          </div>
+          <dl className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-1">
+              <dt className="text-muted-foreground">{t('earningsAvailable')}</dt>
+              <dd className="text-2xl font-bold text-primary">{formatMoney(wallet.earnings)}</dd>
+            </div>
+            <div className="flex flex-col gap-1">
+              <dt className="text-muted-foreground">{t('pending')}</dt>
+              <dd className="text-2xl font-bold">{formatMoney(wallet.pending)}</dd>
+            </div>
+          </dl>
+          {withdrawals ? (
+            <a href="#withdraw-title" className={buttonVariants({ variant: 'outline' })}>
+              <ArrowUpLeft aria-hidden="true" className="ltr:-scale-x-100" />
+              {t('withdraw')}
+            </a>
+          ) : (
+            <div className="flex flex-col gap-1 rounded-xl bg-secondary p-4">
+              <h3 className="font-bold text-secondary-foreground">{t('payoutTitle')}</h3>
+              <p className="text-secondary-foreground">{t('payoutBody')}</p>
+            </div>
+          )}
+          <WalletStatement wallet="earnings" />
+        </section>
       </div>
     </div>
   );

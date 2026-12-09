@@ -3,11 +3,18 @@ import { getTranslations } from 'next-intl/server';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { formatMinor, formatMoney } from '@/lib/money';
 import { serverRequest } from '@/lib/server-api';
+import { ShortBalanceLinks } from '@/components/wallet/short-balance-links';
 import { CampaignActions } from './campaign-actions';
 
 const progressKeys = ['open', 'reserved', 'held', 'released', 'reversed'] as const;
 
-export async function CampaignDetail({ id }: { readonly id: string }) {
+export async function CampaignDetail({
+  id,
+  transfer,
+}: {
+  readonly id: string;
+  readonly transfer: boolean;
+}) {
   const [t, vocabulary, { campaign }, { wallet }, holds] = await Promise.all([
     getTranslations('campaigns'),
     getTranslations('exchange'),
@@ -15,7 +22,7 @@ export async function CampaignDetail({ id }: { readonly id: string }) {
     serverRequest(walletResponse, '/wallet'),
     serverRequest(holdPage, `/campaigns/${id}/holds?limit=20`),
   ]);
-  const shortfall = BigInt(campaign.budget.amountMinor) - BigInt(wallet.available.amountMinor);
+  const shortfall = BigInt(campaign.budget.amountMinor) - BigInt(wallet.campaign.amountMinor);
 
   return (
     <div className="flex flex-col gap-6">
@@ -30,9 +37,12 @@ export async function CampaignDetail({ id }: { readonly id: string }) {
           {t('budget')}: {formatMoney(campaign.budget)}
         </p>
         {campaign.state === 'draft' && shortfall > 0n && (
-          <p className="text-destructive">
-            {t('shortfallNotice', { amount: formatMinor(shortfall) })}
-          </p>
+          <div className="flex flex-col gap-2">
+            <p className="text-destructive">
+              {t('shortfallNotice', { amount: formatMinor(shortfall) })}
+            </p>
+            <ShortBalanceLinks transfer={transfer} />
+          </div>
         )}
         <CampaignActions
           campaignId={campaign.id}

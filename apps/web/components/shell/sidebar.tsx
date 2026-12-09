@@ -77,7 +77,7 @@ export async function Sidebar({ session }: { readonly session: MeResponse }) {
           </span>
         </span>
       </div>
-      {session.exchange && <WalletCard />}
+      {session.wallet !== undefined && <WalletCard wallet={session.wallet} />}
       <nav aria-label={t('nav.label')} className="flex flex-1 flex-col gap-1">
         {navGroupsFor(session).map((group) => {
           const links = (

@@ -29,6 +29,17 @@ if (refusal !== undefined) {
   process.exit(64);
 }
 
+if (api.exchange !== undefined) {
+  const split = await api.exchange.wallet.split();
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .log.info(
+      { holders: split.holders, moved: split.moved, refused: split.refused },
+      'wallet split finished',
+    );
+}
+
 if (api.exchange !== undefined || api.telegram !== undefined) {
   const fastify = app.getHttpAdapter().getInstance();
   const jobLog = {

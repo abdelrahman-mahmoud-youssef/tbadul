@@ -115,10 +115,11 @@ export async function UserDetail({ id, done, error }: Feedback & { readonly id: 
         <h2 id="user-wallet" className="text-lg font-bold">
           {t('walletTitle')}
         </h2>
-        <dl className="grid gap-3 sm:grid-cols-3">
+        <dl className="grid gap-3 md:grid-cols-4">
           {(
             [
-              ['available', wallet.available],
+              ['campaign', wallet.campaign],
+              ['earnings', wallet.earnings],
               ['pending', wallet.pending],
               ['committed', wallet.committed],
             ] as const
@@ -165,6 +166,15 @@ export async function UserDetail({ id, done, error }: Feedback & { readonly id: 
             <select id="credit-direction" name="direction" className={fieldClass}>
               <option value="credit">{t('credit')}</option>
               <option value="debit">{t('debit')}</option>
+            </select>
+          </div>
+          <div className="flex flex-col gap-2 sm:col-span-2">
+            <label htmlFor="credit-wallet" className="font-medium">
+              {t('walletLabel')}
+            </label>
+            <select id="credit-wallet" name="wallet" className={fieldClass}>
+              <option value="campaign">{t('campaign')}</option>
+              <option value="earnings">{t('earnings')}</option>
             </select>
           </div>
           <div className="flex flex-col gap-2 sm:col-span-2">

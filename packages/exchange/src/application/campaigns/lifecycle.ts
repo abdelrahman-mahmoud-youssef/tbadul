@@ -9,6 +9,7 @@ import {
   resume,
   suspend,
 } from '../../domain/campaigns/transitions.ts';
+import { campaignBalanceOf } from '../../domain/wallet/wallets.ts';
 import type { CampaignDeps, CampaignError } from './deps.ts';
 import { closeWhenIdle, owned, sweepEscrow, transitioned } from './settle.ts';
 
@@ -48,7 +49,7 @@ export const lifecycleWith = (deps: CampaignDeps) => {
           postings: [
             { account: { kind: 'campaign_escrow', campaignId: id }, minor: -refundedMinor },
             {
-              account: { kind: 'user_wallet', userId: found.value.advertiserUserId },
+              account: campaignBalanceOf(found.value.advertiserUserId),
               minor: refundedMinor,
             },
           ],

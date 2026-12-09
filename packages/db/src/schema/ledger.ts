@@ -19,6 +19,9 @@ import { id, oneOf, timestamptz } from './columns.ts';
 export const ledgerAccountKinds = [
   'user_wallet',
   'user_pending',
+  'user_campaign',
+  'user_earnings',
+  'user_earnings_pending',
   'campaign_escrow',
   'platform_revenue',
   'provider_clearing',
@@ -28,7 +31,8 @@ export const ledgerAccountKinds = [
 
 export const ledgerCurrencies = ['EGP'] as const;
 
-const userKinds = "('user_wallet', 'user_pending', 'payout_in_flight')";
+const userKinds =
+  "('user_wallet', 'user_pending', 'user_campaign', 'user_earnings', 'user_earnings_pending', 'payout_in_flight')";
 
 export const ledgerAccounts = pgTable(
   'ledger_accounts',

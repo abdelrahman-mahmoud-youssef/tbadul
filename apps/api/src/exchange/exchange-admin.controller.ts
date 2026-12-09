@@ -211,6 +211,7 @@ export class ExchangeAdminController {
       reference: body.reference,
       userId: body.userId,
       amountMinor: BigInt(body.amountMinor),
+      wallet: body.wallet,
       memo: body.memo,
       actorUserId: caller.userId,
     });
@@ -221,12 +222,15 @@ export class ExchangeAdminController {
         details: { issues: [{ path: ['amountMinor'], code: 'zero_amount' }] },
       });
     }
-    const { availableMinor } = await this.exchange.wallet.summary(body.userId);
+    const summary = await this.exchange.wallet.summary(body.userId);
     throw new ApiError({
-      code: 'insufficient_funds',
+      code: body.wallet === 'campaign' ? 'insufficient_campaign_balance' : 'insufficient_earnings',
       details: {
         requiredMinor: body.amountMinor.replace('-', ''),
-        availableMinor: availableMinor.toString(),
+        availableMinor: (body.wallet === 'campaign'
+          ? summary.campaignMinor
+          : summary.earningsMinor
+        ).toString(),
       },
     });
   }

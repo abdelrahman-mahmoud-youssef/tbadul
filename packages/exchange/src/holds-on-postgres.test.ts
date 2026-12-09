@@ -52,6 +52,7 @@ import { drizzleNotifier } from './adapters/notifications/drizzle-notifications.
 import { invariantIds, type InvariantResult } from './ports/reconciliation/invariant-store.ts';
 import type { ExchangeVerifier } from './ports/verifier.ts';
 import { corruptions, withoutRules } from './testing/reconciliation/corrupt.ts';
+import { insertRequestedPayout } from './testing/requested-payout.ts';
 
 type Answer =
   | { readonly outcome: 'verified' | 'private' | 'source_error' }
@@ -267,7 +268,7 @@ describe.skipIf(databaseUrl === null)(
         currency: 'EGP',
         postings: [
           { account: { kind: 'provider_clearing', provider: 'manual' }, minor: -1_000_000n },
-          { account: { kind: 'user_wallet', userId: advertiserId }, minor: 1_000_000n },
+          { account: { kind: 'user_campaign', userId: advertiserId }, minor: 1_000_000n },
         ],
       });
       const campaign = await exchange.campaigns.create({
@@ -356,8 +357,8 @@ describe.skipIf(databaseUrl === null)(
         spotCheckAt: null,
       });
       expect((await reservationRow(reservationId))?.state).toBe('released');
-      await expect(balance({ kind: 'user_wallet', userId: p.userId })).resolves.toBe(500n);
-      await expect(balance({ kind: 'user_pending', userId: p.userId })).resolves.toBe(0n);
+      await expect(balance({ kind: 'user_earnings', userId: p.userId })).resolves.toBe(500n);
+      await expect(balance({ kind: 'user_earnings_pending', userId: p.userId })).resolves.toBe(0n);
       const hold = await holdOf(reservationId);
       const entries = (await db.select().from(ledgerEntries)).filter(
         (row) => row.idempotencyKey === `release:${hold?.id ?? ''}`,
@@ -398,8 +399,8 @@ describe.skipIf(databaseUrl === null)(
         state: 'reversed',
         reversalReason: 'unfollowed',
       });
-      await expect(balance({ kind: 'user_pending', userId: p.userId })).resolves.toBe(0n);
-      await expect(balance({ kind: 'user_wallet', userId: p.userId })).resolves.toBe(0n);
+      await expect(balance({ kind: 'user_earnings_pending', userId: p.userId })).resolves.toBe(0n);
+      await expect(balance({ kind: 'user_earnings', userId: p.userId })).resolves.toBe(0n);
       await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(
         escrowHeld + 500n,
       );
@@ -486,7 +487,7 @@ describe.skipIf(databaseUrl === null)(
       const released = await holdOf(reservationId);
       expect(released).toMatchObject({ state: 'released', resolutionReason: 'unverified_cap' });
       expect(released?.spotCheckAt?.getTime()).toBe(clock.now() + 6 * hour);
-      await expect(balance({ kind: 'user_wallet', userId: p.userId })).resolves.toBe(500n);
+      await expect(balance({ kind: 'user_earnings', userId: p.userId })).resolves.toBe(500n);
     });
 
     it('asks the verifier once per performer for every hold in the batch window', async () => {
@@ -528,7 +529,7 @@ describe.skipIf(databaseUrl === null)(
       const recorded = (await db.select().from(strikes)).filter((row) => row.userId === p.userId);
       expect(recorded).toMatchObject([{ reservationId, reason: 'unfollowed_after_hold' }]);
       expect(recorded[0]?.taskCheckId).toBe((await checksOf(reservationId)).at(-1)?.id);
-      await expect(balance({ kind: 'user_wallet', userId: p.userId })).resolves.toBe(500n);
+      await expect(balance({ kind: 'user_earnings', userId: p.userId })).resolves.toBe(500n);
       expect((await checksOf(reservationId)).at(-1)).toMatchObject({
         purpose: 'spot',
         outcome: 'not_following',
@@ -541,7 +542,7 @@ describe.skipIf(databaseUrl === null)(
       const keeping = await performer();
       await held(reversing, targetId);
       const kept = await held(keeping, targetId);
-      const walletAfterFunding = await balance({ kind: 'user_wallet', userId: advertiserId });
+      const walletAfterFunding = await balance({ kind: 'user_campaign', userId: advertiserId });
       answers.set(reversing.handle, unfollowed);
       answers.set(keeping.handle, { outcome: 'source_error' });
 
@@ -556,11 +557,11 @@ describe.skipIf(databaseUrl === null)(
       expect((await holdOf(kept))?.state).toBe('released');
       await expect(campaignState(campaignId)).resolves.toBe('cancelled');
       await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(0n);
-      await expect(balance({ kind: 'user_wallet', userId: advertiserId })).resolves.toBe(
+      await expect(balance({ kind: 'user_campaign', userId: advertiserId })).resolves.toBe(
         walletAfterFunding + 600n,
       );
-      await expect(balance({ kind: 'user_wallet', userId: keeping.userId })).resolves.toBe(500n);
-      await expect(balance({ kind: 'user_wallet', userId: reversing.userId })).resolves.toBe(0n);
+      await expect(balance({ kind: 'user_earnings', userId: keeping.userId })).resolves.toBe(500n);
+      await expect(balance({ kind: 'user_earnings', userId: reversing.userId })).resolves.toBe(0n);
     });
 
     it('reads follows without a following count but never reverses on them', async () => {
@@ -693,7 +694,7 @@ describe.skipIf(databaseUrl === null)(
       expect(await holdOf(reservationId)).toBeUndefined();
       expect(await checksOf(reservationId)).toEqual([]);
       await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(escrow);
-      await expect(balance({ kind: 'user_pending', userId: p.userId })).resolves.toBe(0n);
+      await expect(balance({ kind: 'user_earnings_pending', userId: p.userId })).resolves.toBe(0n);
       await expect(exchange.tasks.submit(reservationId, p.userId)).resolves.toMatchObject({
         ok: true,
       });
@@ -715,13 +716,15 @@ describe.skipIf(databaseUrl === null)(
 
         expect((await holdOf(reservationId))?.state).toBe('holding');
         expect((await reservationRow(reservationId))?.state).toBe('held');
-        await expect(balance({ kind: 'user_pending', userId: p.userId })).resolves.toBe(500n);
-        await expect(balance({ kind: 'user_wallet', userId: p.userId })).resolves.toBe(0n);
+        await expect(balance({ kind: 'user_earnings_pending', userId: p.userId })).resolves.toBe(
+          500n,
+        );
+        await expect(balance({ kind: 'user_earnings', userId: p.userId })).resolves.toBe(0n);
         await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(escrow);
         await exchange.holds.recheckPerformer(p.id);
         expect((await holdOf(reservationId))?.state).toBe('released');
         await expect(entriesKeyed(`release:${holdId}`)).resolves.toBe(1);
-        await expect(balance({ kind: 'user_wallet', userId: p.userId })).resolves.toBe(500n);
+        await expect(balance({ kind: 'user_earnings', userId: p.userId })).resolves.toBe(500n);
       },
     );
 
@@ -741,7 +744,9 @@ describe.skipIf(databaseUrl === null)(
 
         expect((await holdOf(reservationId))?.state).toBe('holding');
         await expect(slotsTaken(targetId)).resolves.toBe(1);
-        await expect(balance({ kind: 'user_pending', userId: p.userId })).resolves.toBe(500n);
+        await expect(balance({ kind: 'user_earnings_pending', userId: p.userId })).resolves.toBe(
+          500n,
+        );
         await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(escrow);
         await exchange.holds.recheckPerformer(p.id);
         expect((await holdOf(reservationId))?.state).toBe('reversed');
@@ -755,7 +760,7 @@ describe.skipIf(databaseUrl === null)(
       ['ledger', 'postEntry'],
     ] as const)('persists nothing when a cancel refund crashes after %s.%s', async (...crash) => {
       const { advertiserId, campaignId } = await fundedCampaign(2);
-      const wallet = await balance({ kind: 'user_wallet', userId: advertiserId });
+      const wallet = await balance({ kind: 'user_campaign', userId: advertiserId });
       const crashed = lifecycleWith({
         unitOfWork: crashing(crash, campaignScope),
         clock,
@@ -765,13 +770,13 @@ describe.skipIf(databaseUrl === null)(
       await expect(crashed.cancel(campaignId, advertiserId)).rejects.toThrow('crash after');
 
       await expect(campaignState(campaignId)).resolves.toBe('active');
-      await expect(balance({ kind: 'user_wallet', userId: advertiserId })).resolves.toBe(wallet);
+      await expect(balance({ kind: 'user_campaign', userId: advertiserId })).resolves.toBe(wallet);
       await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(1_200n);
       await expect(exchange.campaigns.cancel(campaignId, advertiserId)).resolves.toMatchObject({
         ok: true,
       });
       await expect(entriesKeyed(`cancel_refund:${campaignId}`)).resolves.toBe(1);
-      await expect(balance({ kind: 'user_wallet', userId: advertiserId })).resolves.toBe(
+      await expect(balance({ kind: 'user_campaign', userId: advertiserId })).resolves.toBe(
         wallet + 1_200n,
       );
     });
@@ -785,7 +790,7 @@ describe.skipIf(databaseUrl === null)(
       const reservationId = await reservedBy(p, targetId);
       await exchange.campaigns.cancel(campaignId, advertiserId);
       await exchange.tasks.cancel(reservationId, p.userId);
-      const wallet = await balance({ kind: 'user_wallet', userId: advertiserId });
+      const wallet = await balance({ kind: 'user_campaign', userId: advertiserId });
       const crashed = lifecycleWith({
         unitOfWork: crashing(crash, campaignScope),
         clock,
@@ -801,7 +806,7 @@ describe.skipIf(databaseUrl === null)(
       });
       await expect(campaignState(campaignId)).resolves.toBe('cancelled');
       await expect(entriesKeyed(`sweep:${campaignId}`)).resolves.toBe(1);
-      await expect(balance({ kind: 'user_wallet', userId: advertiserId })).resolves.toBe(
+      await expect(balance({ kind: 'user_campaign', userId: advertiserId })).resolves.toBe(
         wallet + 600n,
       );
     });
@@ -813,6 +818,7 @@ describe.skipIf(databaseUrl === null)(
         reference,
         userId,
         amountMinor: 700n,
+        wallet: 'campaign' as const,
         memo: 'test',
         actorUserId: userId,
       };
@@ -826,7 +832,7 @@ describe.skipIf(databaseUrl === null)(
 
       await expect(crashed.credit(credit)).rejects.toThrow('crash after');
 
-      await expect(balance({ kind: 'user_wallet', userId })).resolves.toBe(0n);
+      await expect(balance({ kind: 'user_campaign', userId })).resolves.toBe(0n);
       await expect(exchange.trust.credit(credit)).resolves.toMatchObject({
         ok: true,
       });
@@ -834,7 +840,7 @@ describe.skipIf(databaseUrl === null)(
         ok: true,
       });
       await expect(entriesKeyed(`adjust:${reference}`)).resolves.toBe(1);
-      await expect(balance({ kind: 'user_wallet', userId })).resolves.toBe(700n);
+      await expect(balance({ kind: 'user_campaign', userId })).resolves.toBe(700n);
     });
 
     it('settles a hold exactly once when a release races a reversal', async () => {
@@ -861,8 +867,10 @@ describe.skipIf(databaseUrl === null)(
         expect(released + reversed).toBe(1);
         const state = (await holdOf(reservationId))?.state;
         expect(state).toBe(released === 1 ? 'released' : 'reversed');
-        await expect(balance({ kind: 'user_pending', userId: p.userId })).resolves.toBe(0n);
-        await expect(balance({ kind: 'user_wallet', userId: p.userId })).resolves.toBe(
+        await expect(balance({ kind: 'user_earnings_pending', userId: p.userId })).resolves.toBe(
+          0n,
+        );
+        await expect(balance({ kind: 'user_earnings', userId: p.userId })).resolves.toBe(
           released === 1 ? 500n : 0n,
         );
         await expect(balance({ kind: 'campaign_escrow', campaignId })).resolves.toBe(
@@ -877,6 +885,7 @@ describe.skipIf(databaseUrl === null)(
         reference: randomUUID(),
         userId,
         amountMinor,
+        wallet: 'earnings',
         memo: 'seed',
         actorUserId: userId,
       });
@@ -912,7 +921,7 @@ describe.skipIf(databaseUrl === null)(
       const payout = await requested(request(20_000n));
 
       expect(payout).toMatchObject({ state: 'requested', firstWithdrawal: true });
-      await expect(balance({ kind: 'user_wallet', userId })).resolves.toBe(30_000n);
+      await expect(balance({ kind: 'user_earnings', userId })).resolves.toBe(30_000n);
       await expect(balance({ kind: 'payout_in_flight', userId })).resolves.toBe(20_000n);
       const settled = await exchange.payouts.decide(
         payout.id,
@@ -946,7 +955,7 @@ describe.skipIf(databaseUrl === null)(
         error: { kind: 'payout_not_open', state: 'failed' },
       });
 
-      await expect(balance({ kind: 'user_wallet', userId })).resolves.toBe(50_000n);
+      await expect(balance({ kind: 'user_earnings', userId })).resolves.toBe(50_000n);
       await expect(balance({ kind: 'payout_in_flight', userId })).resolves.toBe(0n);
     });
 
@@ -972,8 +981,10 @@ describe.skipIf(databaseUrl === null)(
         ok: false,
         error: { kind: 'withdrawals_frozen' },
       });
-      await expect(balance({ kind: 'user_wallet', userId })).resolves.toBe(40_000n);
-      await expect(balance({ kind: 'user_wallet', userId: frozen.userId })).resolves.toBe(50_000n);
+      await expect(balance({ kind: 'user_earnings', userId })).resolves.toBe(40_000n);
+      await expect(balance({ kind: 'user_earnings', userId: frozen.userId })).resolves.toBe(
+        50_000n,
+      );
     });
 
     it('opens one payout when the same wallet asks twice at once', async () => {
@@ -982,7 +993,7 @@ describe.skipIf(databaseUrl === null)(
       const outcomes = await Promise.all([request(20_000n), request(20_000n), request(20_000n)]);
 
       expect(outcomes.filter((outcome) => outcome.ok)).toHaveLength(1);
-      await expect(balance({ kind: 'user_wallet', userId })).resolves.toBe(10_000n);
+      await expect(balance({ kind: 'user_earnings', userId })).resolves.toBe(10_000n);
       await expect(balance({ kind: 'payout_in_flight', userId })).resolves.toBe(20_000n);
     });
 
@@ -999,7 +1010,7 @@ describe.skipIf(databaseUrl === null)(
       const settled = await entriesKeyed(`payout_settle:${payout.id}`);
       const failed = await entriesKeyed(`payout_fail:${payout.id}`);
       expect(settled + failed).toBe(1);
-      await expect(balance({ kind: 'user_wallet', userId })).resolves.toBe(
+      await expect(balance({ kind: 'user_earnings', userId })).resolves.toBe(
         settled === 1 ? 30_000n : 50_000n,
       );
     });
@@ -1026,7 +1037,7 @@ describe.skipIf(databaseUrl === null)(
           destination,
         }),
       ).rejects.toThrow('crash after');
-      await expect(balance({ kind: 'user_wallet', userId })).resolves.toBe(50_000n);
+      await expect(balance({ kind: 'user_earnings', userId })).resolves.toBe(50_000n);
       await expect(exchange.payouts.list({ userId, limit: 5 })).resolves.toEqual([]);
       await requested(request(20_000n));
     });
@@ -1122,6 +1133,7 @@ describe.skipIf(databaseUrl === null)(
         reference: randomUUID(),
         userId,
         amountMinor: 500n,
+        wallet: 'campaign',
         memo: 'seed',
         actorUserId: userId,
       });
@@ -1153,6 +1165,163 @@ describe.skipIf(databaseUrl === null)(
       });
       expect(analytics.days.reduce((sum, item) => sum + item.delivered, 0)).toBe(2);
       expect(analytics.days.reduce((sum, item) => sum + item.released, 0)).toBe(1);
+    });
+
+    const legacy = (userId: string, kind: string, minor: bigint, account = 'user_wallet') =>
+      ledger().postEntry({
+        idempotencyKey: randomUUID(),
+        kind,
+        ref: { type: 'test', id: userId },
+        currency: 'EGP',
+        postings: [
+          { account: { kind: 'promo_pool' }, minor: -minor },
+          {
+            account: { kind: account as 'user_wallet' | 'payout_in_flight', userId },
+            minor,
+          },
+        ],
+      });
+
+    const intoLegacyPending = async (userId: string) => {
+      const pendingMinor = await balance({ kind: 'user_earnings_pending', userId });
+      await ledger().postEntry({
+        idempotencyKey: randomUUID(),
+        kind: 'complete',
+        ref: { type: 'test', id: userId },
+        currency: 'EGP',
+        postings: [
+          { account: { kind: 'user_earnings_pending', userId }, minor: -pendingMinor },
+          { account: { kind: 'user_pending', userId }, minor: pendingMinor },
+        ],
+      });
+      return pendingMinor;
+    };
+
+    const legacyPayout = async (userId: string, amountMinor: bigint) => {
+      await legacy(userId, 'payout_request', -amountMinor);
+      await legacy(userId, 'payout_request', amountMinor, 'payout_in_flight');
+      return insertRequestedPayout(db, userId, amountMinor);
+    };
+
+    const wallets = async (userId: string) => ({
+      legacyWallet: await balance({ kind: 'user_wallet', userId }),
+      legacyPending: await balance({ kind: 'user_pending', userId }),
+      campaign: await balance({ kind: 'user_campaign', userId }),
+      earnings: await balance({ kind: 'user_earnings', userId }),
+      pending: await balance({ kind: 'user_earnings_pending', userId }),
+    });
+
+    it('splits every legacy wallet once into campaign money and earnings', async () => {
+      const topUpOnly = await newUser();
+      await legacy(topUpOnly, 'adjust', 1_000n);
+      const earningsOnly = await newUser();
+      await legacy(earningsOnly, 'release', 500n);
+      const both = await newUser();
+      await legacy(both, 'adjust', 1_000n);
+      await legacy(both, 'release', 300n);
+      await legacy(both, 'fund', -600n);
+      await legacy(both, 'cancel_refund', 50n);
+      const fullySpent = await newUser();
+      await legacy(fullySpent, 'adjust', 500n);
+      await legacy(fullySpent, 'fund', -500n);
+      const overspent = await newUser();
+      await legacy(overspent, 'adjust', 500n);
+      await legacy(overspent, 'release', 400n);
+      await legacy(overspent, 'fund', -800n);
+      const { targetId } = await fundedCampaign(1);
+      const holding = await performer();
+      await held(holding, targetId);
+      await legacy(holding.userId, 'adjust', 200n);
+      const pendingMinor = await intoLegacyPending(holding.userId);
+      const paying = await newUser();
+      await legacy(paying, 'release', 30_000n);
+      const payoutId = await legacyPayout(paying, 20_000n);
+      const unknown = await newUser();
+      await legacy(unknown, 'mystery', 70n);
+
+      const first = await exchange.wallet.split();
+      const again = await exchange.wallet.split();
+
+      expect(first).toEqual({ holders: 7, moved: 6, refused: [unknown] });
+      expect(again).toEqual({ holders: 1, moved: 0, refused: [unknown] });
+      const empty = { legacyWallet: 0n, legacyPending: 0n, pending: 0n };
+      await expect(wallets(topUpOnly)).resolves.toEqual({
+        ...empty,
+        campaign: 1_000n,
+        earnings: 0n,
+      });
+      await expect(wallets(earningsOnly)).resolves.toEqual({
+        ...empty,
+        campaign: 0n,
+        earnings: 500n,
+      });
+      await expect(wallets(both)).resolves.toEqual({ ...empty, campaign: 450n, earnings: 300n });
+      await expect(wallets(fullySpent)).resolves.toEqual({ ...empty, campaign: 0n, earnings: 0n });
+      await expect(wallets(overspent)).resolves.toEqual({ ...empty, campaign: 0n, earnings: 100n });
+      await expect(wallets(holding.userId)).resolves.toEqual({
+        ...empty,
+        campaign: 200n,
+        earnings: 0n,
+        pending: pendingMinor,
+      });
+      await expect(wallets(paying)).resolves.toEqual({ ...empty, campaign: 0n, earnings: 10_000n });
+      await expect(wallets(unknown)).resolves.toMatchObject({ legacyWallet: 70n, campaign: 0n });
+      await expect(entriesKeyed(`wallet_split:${both}`)).resolves.toBe(1);
+
+      await exchange.payouts.decide(payoutId, { state: 'failed', reason: 'test' }, paying);
+      await expect(wallets(paying)).resolves.toMatchObject({ earnings: 30_000n });
+      await legacy(both, 'sweep', 25n);
+      await expect(exchange.wallet.split()).resolves.toMatchObject({ moved: 1 });
+      await expect(wallets(both)).resolves.toMatchObject({ legacyWallet: 0n, campaign: 475n });
+      await legacy(unknown, 'mystery', -70n);
+      await expect(exchange.reconcile()).resolves.toMatchObject({ ok: true });
+    });
+
+    it('moves available earnings into the campaign balance once per key and never back', async () => {
+      const userId = await newUser();
+      await exchange.trust.credit({
+        reference: randomUUID(),
+        userId,
+        amountMinor: 5_000n,
+        wallet: 'earnings',
+        memo: 'seed',
+        actorUserId: userId,
+      });
+      const key = randomUUID();
+
+      const moved = await exchange.wallet.transfer({ userId, amountMinor: 2_000n, key });
+      const replayed = await exchange.wallet.transfer({ userId, amountMinor: 2_000n, key });
+      const short = await exchange.wallet.transfer({
+        userId,
+        amountMinor: 3_001n,
+        key: randomUUID(),
+      });
+
+      expect(moved).toMatchObject({ ok: true, value: { replayed: false } });
+      expect(replayed).toMatchObject({ ok: true, value: { replayed: true } });
+      expect(short).toEqual({
+        ok: false,
+        error: { kind: 'insufficient_funds', requiredMinor: 3_001n, availableMinor: 3_000n },
+      });
+      await expect(wallets(userId)).resolves.toMatchObject({ campaign: 2_000n, earnings: 3_000n });
+      await expect(
+        ledger().postEntry({
+          idempotencyKey: randomUUID(),
+          kind: 'transfer',
+          ref: { type: 'test', id: userId },
+          currency: 'EGP',
+          postings: [
+            { account: { kind: 'user_campaign', userId }, minor: -1_000n },
+            { account: { kind: 'user_earnings', userId }, minor: 1_000n },
+          ],
+        }),
+      ).rejects.toThrow();
+      await expect(wallets(userId)).resolves.toMatchObject({ campaign: 2_000n, earnings: 3_000n });
+      await exchange.trust.freeze(userId, 'review');
+      await expect(
+        exchange.wallet.transfer({ userId, amountMinor: 1_000n, key: randomUUID() }),
+      ).resolves.toEqual({ ok: false, error: { kind: 'withdrawals_frozen' } });
+      await expect(exchange.reconcile()).resolves.toMatchObject({ ok: true });
     });
 
     it('reports each invariant that a corrupted ledger or schedule breaks', async () => {

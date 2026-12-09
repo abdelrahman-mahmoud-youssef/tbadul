@@ -6,6 +6,7 @@ import {
   adminPayoutResponse,
   adminUserResponse,
   userExchangeSummary,
+  walletKind,
 } from '@engagement-exchange/contracts';
 import { redirect } from 'next/navigation';
 import { localizedPath, type AppPath } from '@/i18n/paths';
@@ -79,6 +80,7 @@ export async function adjustWallet(form: FormData): Promise<never> {
           reference: formText(form, 'reference'),
           userId: formText(form, 'userId'),
           amountMinor: `${sign}${minor.toString()}`,
+          wallet: walletKind.catch('campaign').parse(formText(form, 'wallet')),
           memo: formText(form, 'memo'),
         },
       }),

@@ -1,4 +1,5 @@
 import type { Clock } from '@engagement-exchange/verification';
+import { walletAccountOf, type WalletKind } from '../../domain/wallet/wallets.ts';
 import type { Notifier } from '../../ports/notifications/notifier.ts';
 import type { StrikeRecord, TrustScope, TrustStore } from '../../ports/trust/trust-store.ts';
 import type { UnitOfWork } from '../../ports/unit-of-work.ts';
@@ -18,6 +19,7 @@ export interface ManualCredit {
   readonly reference: string;
   readonly userId: string;
   readonly amountMinor: bigint;
+  readonly wallet: WalletKind;
   readonly memo: string;
   readonly actorUserId: string;
 }
@@ -93,13 +95,13 @@ export const trustWith = (deps: TrustDeps) => ({
         ref: { type: 'user', id: credit.userId },
         currency: 'EGP',
         actorUserId: credit.actorUserId,
-        memo: { note: credit.memo },
+        memo: { note: credit.memo, wallet: credit.wallet },
         postings: [
           {
             account: { kind: 'provider_clearing', provider: 'manual' },
             minor: -credit.amountMinor,
           },
-          { account: { kind: 'user_wallet', userId: credit.userId }, minor: credit.amountMinor },
+          { account: walletAccountOf(credit.wallet, credit.userId), minor: credit.amountMinor },
         ],
       });
       if (posted.ok && credit.amountMinor > 0n) {

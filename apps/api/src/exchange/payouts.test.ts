@@ -41,7 +41,7 @@ describe.skipIf(databaseUrl === null)('withdrawals', () => {
   it('answers exactly as before while withdrawals are off', async () => {
     test = await startApi({ EXCHANGE_ENABLED: 'true' });
     const member = await signUp(test.app);
-    await credit(test, member, 50_000n);
+    await credit(test, member, 50_000n, 'user_earnings');
 
     const me = parsed(
       meResponse,
@@ -61,7 +61,7 @@ describe.skipIf(databaseUrl === null)('withdrawals', () => {
     test = await startApi({ EXCHANGE_ENABLED: 'true', WITHDRAWALS_ENABLED: 'true' });
     const member = await signUp(test.app);
     const admin = await enableTwoFactor(test, await signUpAdmin(test));
-    await credit(test, member, 50_000n);
+    await credit(test, member, 50_000n, 'user_earnings');
 
     const early = await withdraw(member);
     test.world.clock.advance(24 * hourMs);
@@ -108,14 +108,14 @@ describe.skipIf(databaseUrl === null)('withdrawals', () => {
       reference: 'VF-777',
     });
     expect(errorOf(again)).toEqual({ code: 'payout_not_open', details: { state: 'settled' } });
-    expect(wallet.available.amountMinor).toBe('30000');
+    expect(wallet.earnings.amountMinor).toBe('30000');
   });
 
   it('returns a failed withdrawal to the wallet and refuses what the rules forbid', async () => {
     test = await startApi({ EXCHANGE_ENABLED: 'true', WITHDRAWALS_ENABLED: 'true' });
     const member = await signUp(test.app);
     const admin = await enableTwoFactor(test, await signUpAdmin(test));
-    await credit(test, member, 50_000n);
+    await credit(test, member, 50_000n, 'user_earnings');
     await withdraw(member);
     test.world.clock.advance(24 * hourMs);
 
@@ -144,6 +144,6 @@ describe.skipIf(databaseUrl === null)('withdrawals', () => {
       state: 'failed',
       failureReason: 'wrong number',
     });
-    expect(wallet.available.amountMinor).toBe('50000');
+    expect(wallet.earnings.amountMinor).toBe('50000');
   });
 });

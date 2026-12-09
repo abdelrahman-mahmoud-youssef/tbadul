@@ -1,7 +1,6 @@
 import {
   errorCode,
   pricingResponse,
-  walletResponse,
   type ErrorCode,
   type Platform,
 } from '@engagement-exchange/contracts';
@@ -12,6 +11,7 @@ import { LocaleLink } from '@/i18n/locale-link';
 import { formatNumber } from '@/lib/format';
 import { formatMoney } from '@/lib/money';
 import { serverRequest } from '@/lib/server-api';
+import { ShortBalanceLinks } from '@/components/wallet/short-balance-links';
 import { CampaignSummary } from './campaign-summary';
 import { createCampaign } from './create-campaign-action';
 
@@ -24,6 +24,8 @@ interface CampaignFormProps {
   readonly targets: number;
   readonly error: string | undefined;
   readonly platform: Platform;
+  readonly campaignMinor: string;
+  readonly transfer: boolean;
 }
 
 const knownError = (
@@ -34,14 +36,19 @@ const knownError = (
   return parsed.success ? parsed.data : undefined;
 };
 
-export async function CampaignForm({ targets, error, platform }: CampaignFormProps) {
-  const [t, names, vocabulary, errors, pricing, { wallet }] = await Promise.all([
+export async function CampaignForm({
+  targets,
+  error,
+  platform,
+  campaignMinor,
+  transfer,
+}: CampaignFormProps) {
+  const [t, names, vocabulary, errors, pricing] = await Promise.all([
     getTranslations('campaigns'),
     getTranslations('platforms'),
     getTranslations('exchange'),
     getTranslations('errors'),
     serverRequest(pricingResponse, '/campaigns/pricing'),
-    serverRequest(walletResponse, '/wallet'),
   ]);
   const count = Math.min(Math.max(targets, 1), maxTargets);
   const failure = knownError(error);
@@ -175,7 +182,8 @@ export async function CampaignForm({ targets, error, platform }: CampaignFormPro
               like: pricing.rewardMin.like.amountMinor,
             },
           }}
-          availableMinor={wallet.available.amountMinor}
+          availableMinor={campaignMinor}
+          shortActions={<ShortBalanceLinks transfer={transfer} />}
           copy={{
             rewardsTotal: t('rewardsTotal'),
             feesTotal: t('feesTotal'),

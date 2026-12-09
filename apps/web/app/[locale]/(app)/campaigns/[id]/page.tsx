@@ -11,7 +11,7 @@ export default async function CampaignPage({ params }: PageProps<'/[locale]/camp
   return (
     <>
       <PageHeader title={t('title')} />
-      <CampaignDetail id={id} />
+      <CampaignDetail id={id} transfer={session.features.walletTransfer} />
       {session.features.campaignAnalytics && campaignIdParam.safeParse(id).success && (
         <CampaignAnalytics id={id} />
       )}

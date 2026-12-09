@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { feeFor, formatMinor, minorFromPounds } from '@/lib/money';
 
 export interface SummaryPricing {
@@ -47,10 +47,16 @@ const totalsOf = (form: HTMLFormElement, pricing: SummaryPricing): Totals => {
 interface CampaignSummaryProps {
   readonly pricing: SummaryPricing;
   readonly availableMinor: string;
+  readonly shortActions: ReactNode;
   readonly copy: SummaryCopy;
 }
 
-export function CampaignSummary({ pricing, availableMinor, copy }: CampaignSummaryProps) {
+export function CampaignSummary({
+  pricing,
+  availableMinor,
+  shortActions,
+  copy,
+}: CampaignSummaryProps) {
   const list = useRef<HTMLDListElement>(null);
   const [totals, setTotals] = useState<Totals>({ rewards: 0n, fees: 0n });
 
@@ -80,13 +86,16 @@ export function CampaignSummary({ pricing, availableMinor, copy }: CampaignSumma
   ];
 
   return (
-    <dl ref={list} aria-live="polite" className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
-      {rows.map(([label, minor, tone]) => (
-        <div key={label} className={`contents ${tone ?? ''}`}>
-          <dt>{label}</dt>
-          <dd>{formatMinor(minor)}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="flex flex-col gap-3">
+      <dl ref={list} aria-live="polite" className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+        {rows.map(([label, minor, tone]) => (
+          <div key={label} className={`contents ${tone ?? ''}`}>
+            <dt>{label}</dt>
+            <dd>{formatMinor(minor)}</dd>
+          </div>
+        ))}
+      </dl>
+      {total > available && shortActions}
+    </div>
   );
 }

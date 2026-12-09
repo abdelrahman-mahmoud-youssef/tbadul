@@ -189,7 +189,7 @@ describe.skipIf(databaseUrl === null)('tasks on PostgreSQL', () => {
       currency: 'EGP',
       postings: [
         { account: { kind: 'provider_clearing', provider: 'manual' }, minor: -funds },
-        { account: { kind: 'user_wallet', userId: advertiserId }, minor: funds },
+        { account: { kind: 'user_campaign', userId: advertiserId }, minor: funds },
       ],
     });
     const target = await newAccount();
@@ -211,7 +211,7 @@ describe.skipIf(databaseUrl === null)('tasks on PostgreSQL', () => {
     drizzleLedger(db).balanceOf({ kind: 'campaign_escrow', campaignId }, 'EGP');
 
   const pendingOf = (userId: string) =>
-    drizzleLedger(db).balanceOf({ kind: 'user_pending', userId }, 'EGP');
+    drizzleLedger(db).balanceOf({ kind: 'user_earnings_pending', userId }, 'EGP');
 
   const slotsTaken = async (targetId: string) =>
     (await db.select().from(campaignTargets)).find((row) => row.id === targetId)?.slotsTaken;
@@ -489,6 +489,7 @@ describe.skipIf(databaseUrl === null)('tasks on PostgreSQL', () => {
       reference,
       userId,
       amountMinor: 25_000n,
+      wallet: 'campaign' as const,
       memo: 'bank transfer 42',
       actorUserId: adminId,
     };
@@ -500,12 +501,15 @@ describe.skipIf(databaseUrl === null)('tasks on PostgreSQL', () => {
     expect(first).toMatchObject({ ok: true });
     expect(again).toEqual(first);
     await expect(
-      drizzleLedger(db).balanceOf({ kind: 'user_wallet', userId }, 'EGP'),
+      drizzleLedger(db).balanceOf({ kind: 'user_campaign', userId }, 'EGP'),
     ).resolves.toMatchObject({ minor: 25_000n });
     const [entry] = (await db.select().from(ledgerEntries)).filter(
       (row) => row.idempotencyKey === `adjust:${reference}`,
     );
-    expect(entry).toMatchObject({ actorUserId: adminId, memo: { note: 'bank transfer 42' } });
+    expect(entry).toMatchObject({
+      actorUserId: adminId,
+      memo: { note: 'bank transfer 42', wallet: 'campaign' },
+    });
     const legs = (await db.select().from(ledgerPostings)).filter(
       (row) => row.entryId === entry?.id,
     );

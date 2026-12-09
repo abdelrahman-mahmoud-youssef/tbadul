@@ -29,6 +29,10 @@ import {
 } from './adapters/tasks/drizzle-task-repository.ts';
 import { drizzleTrustStore } from './adapters/trust/drizzle-trust-store.ts';
 import { drizzleUserDirectory } from './adapters/trust/drizzle-user-directory.ts';
+import {
+  drizzleLegacyWalletReader,
+  drizzleLegacyWallets,
+} from './adapters/wallet/drizzle-legacy-wallets.ts';
 import { drizzleWalletReader } from './adapters/wallet/drizzle-wallet-reader.ts';
 import { createCampaignWith, editCampaignWith } from './application/campaigns/create-campaign.ts';
 import type { CampaignDeps } from './application/campaigns/deps.ts';
@@ -49,6 +53,8 @@ import {
 import { reserveTaskWith } from './application/tasks/reserve-task.ts';
 import { submitTaskWith } from './application/tasks/submit-task.ts';
 import { trustWith, type TrustPolicy } from './application/trust/trust.ts';
+import { splitWalletsWith } from './application/wallet/split-wallets.ts';
+import { transferWith } from './application/wallet/transfer.ts';
 import type { PricingRule } from './domain/campaigns/pricing.ts';
 import type { Random } from './domain/holds/plan.ts';
 import type { ExchangeVerifier } from './ports/verifier.ts';
@@ -193,7 +199,14 @@ export const createExchange = (config: ExchangeConfig, deps: ExchangeDeps) => {
     ops: drizzleOpsReader(db),
     reconcile: reconcileWith({ invariants: drizzleInvariants(db), clock }),
     users: drizzleUserDirectory(db),
-    wallet: drizzleWalletReader(db),
+    wallet: {
+      ...drizzleWalletReader(db),
+      transfer: transferWith(unitOfWork((tx: Transaction) => ({ trust: drizzleTrustStore(tx) }))),
+      split: splitWalletsWith({
+        reader: drizzleLegacyWalletReader(db),
+        unitOfWork: unitOfWork((tx: Transaction) => ({ legacy: drizzleLegacyWallets(tx) })),
+      }),
+    },
     openWork: drizzleOpenTaskWork(db),
   };
 };

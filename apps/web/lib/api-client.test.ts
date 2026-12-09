@@ -30,6 +30,7 @@ const me = {
     instagram: false,
     telegram: false,
     youtube: false,
+    walletTransfer: false,
   },
 };
 

@@ -8,11 +8,14 @@ import {
   type InvariantStore,
 } from '../../ports/reconciliation/invariant-store.ts';
 
-const balances = (kind: string) => sql`
+const balances = (...kinds: string[]) => sql`
   select a.id, a.owner_user_id, a.campaign_id, a.provider, coalesce(sum(p.amount), 0) as balance
   from ledger_accounts a
   left join ledger_postings p on p.account_id = a.id
-  where a.kind = ${kind}
+  where a.kind in (${sql.join(
+    kinds.map((kind) => sql`${kind}`),
+    sql`, `,
+  )})
   group by a.id`;
 
 const queries: Record<InvariantId, SQL> = {
@@ -51,7 +54,11 @@ const queries: Record<InvariantId, SQL> = {
       else coalesce(e.balance, 0) <> 0
     end`,
   'I-4': sql`
-    with pending as (${balances('user_pending')}),
+    with pending as (
+      select owner_user_id, sum(balance) as balance
+      from (${balances('user_pending', 'user_earnings_pending')}) b
+      group by owner_user_id
+    ),
     held as (
       select user_id, sum(reward_minor) as total from holds where state = 'holding' group by user_id
     )
@@ -117,6 +124,37 @@ const queries: Record<InvariantId, SQL> = {
     from in_flight f
     full join requested r on r.user_id = f.owner_user_id
     where coalesce(f.balance, 0) <> coalesce(r.total, 0)`,
+  'I-9': sql`
+    select a.owner_user_id::text as subject
+    from ledger_accounts a
+    where a.kind in ('user_wallet', 'user_pending') and a.balance <> 0`,
+  'I-10': sql`
+    select e.id::text as subject
+    from ledger_entries e
+    where (
+      exists (
+        select 1 from ledger_postings p join ledger_accounts a on a.id = p.account_id
+        where p.entry_id = e.id and a.kind = 'user_campaign' and p.amount < 0
+      )
+      and exists (
+        select 1 from ledger_postings p join ledger_accounts a on a.id = p.account_id
+        where p.entry_id = e.id and a.kind in ('user_earnings', 'user_earnings_pending')
+          and p.amount > 0
+      )
+    )
+    or (
+      e.kind = 'complete' and exists (
+        select 1
+        from ledger_postings p
+        join ledger_accounts a on a.id = p.account_id
+        join ledger_postings q on q.entry_id = e.id
+        join ledger_accounts escrow on escrow.id = q.account_id and escrow.kind = 'campaign_escrow'
+        join campaigns c on c.id = escrow.campaign_id
+        where p.entry_id = e.id and p.amount > 0
+          and a.kind in ('user_pending', 'user_earnings_pending')
+          and a.owner_user_id = c.advertiser_user_id
+      )
+    )`,
 };
 
 const sampleSize = 20;

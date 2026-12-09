@@ -154,14 +154,15 @@ describe.skipIf(databaseUrl === null)('campaigns and wallet', () => {
 
     expect(short.status).toBe(402);
     expect(errorOf(short)).toEqual({
-      code: 'insufficient_funds',
+      code: 'insufficient_campaign_balance',
       details: { requiredMinor: '6000', availableMinor: '5000' },
     });
     expect(first.status).toBe(200);
     expect(parsed(fundCampaignResponse, first).campaign.state).toBe('active');
     expect(again.status).toBe(200);
     expect(wallet).toMatchObject({
-      available: { amountMinor: '4000' },
+      campaign: { amountMinor: '4000' },
+      earnings: { amountMinor: '0' },
       pending: { amountMinor: '0' },
       committed: { amountMinor: '6000' },
       frozen: false,

@@ -3,6 +3,7 @@ import type {
   PayoutError,
   ResolveError,
   TaskError,
+  TransferError,
 } from '@engagement-exchange/exchange';
 import { ApiError, iso } from '../http/errors.ts';
 
@@ -21,7 +22,7 @@ export const campaignFailure = (error: CampaignError | ResolveError): ApiError =
       });
     case 'insufficient_funds':
       return new ApiError({
-        code: 'insufficient_funds',
+        code: 'insufficient_campaign_balance',
         details: {
           requiredMinor: error.requiredMinor.toString(),
           availableMinor: error.availableMinor.toString(),
@@ -81,7 +82,7 @@ export const payoutFailure = (error: PayoutError): ApiError => {
       });
     case 'insufficient_funds':
       return new ApiError({
-        code: 'insufficient_funds',
+        code: 'insufficient_earnings',
         details: {
           requiredMinor: error.requiredMinor.toString(),
           availableMinor: error.availableMinor.toString(),
@@ -91,3 +92,14 @@ export const payoutFailure = (error: PayoutError): ApiError => {
       return new ApiError({ code: 'payout_not_open', details: { state: error.state } });
   }
 };
+
+export const transferFailure = (error: TransferError): ApiError =>
+  error.kind === 'withdrawals_frozen'
+    ? new ApiError({ code: 'withdrawals_frozen' })
+    : new ApiError({
+        code: 'insufficient_earnings',
+        details: {
+          requiredMinor: error.requiredMinor.toString(),
+          availableMinor: error.availableMinor.toString(),
+        },
+      });

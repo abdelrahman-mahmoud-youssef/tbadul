@@ -1,6 +1,7 @@
 import type { Ledger } from '@engagement-exchange/ledger';
 import { err, ok, type Result } from '@engagement-exchange/verification';
 import type { Campaign } from '../../domain/campaigns/campaign.ts';
+import { campaignBalanceOf } from '../../domain/wallet/wallets.ts';
 import { close, type Transition } from '../../domain/campaigns/transitions.ts';
 import type { CampaignScope } from '../../ports/campaigns/campaign-repository.ts';
 import type { CampaignError } from './deps.ts';
@@ -32,7 +33,7 @@ export const sweepEscrow = async (scope: Scope, campaign: Campaign): Promise<voi
     currency: campaign.currency,
     postings: [
       { account: escrow, minor: -left.minor },
-      { account: { kind: 'user_wallet', userId: campaign.advertiserUserId }, minor: left.minor },
+      { account: campaignBalanceOf(campaign.advertiserUserId), minor: left.minor },
     ],
   });
 };

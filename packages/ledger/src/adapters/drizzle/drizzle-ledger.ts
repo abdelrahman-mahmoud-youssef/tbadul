@@ -19,6 +19,9 @@ const owner = (ref: AccountRef) => {
   switch (ref.kind) {
     case 'user_wallet':
     case 'user_pending':
+    case 'user_campaign':
+    case 'user_earnings':
+    case 'user_earnings_pending':
     case 'payout_in_flight':
       return { ownerUserId: ref.userId };
     case 'campaign_escrow':
@@ -36,6 +39,9 @@ const locate = (ref: AccountRef): SQL | undefined => {
   switch (ref.kind) {
     case 'user_wallet':
     case 'user_pending':
+    case 'user_campaign':
+    case 'user_earnings':
+    case 'user_earnings_pending':
     case 'payout_in_flight':
       return and(kind, eq(ledgerAccounts.ownerUserId, ref.userId));
     case 'campaign_escrow':

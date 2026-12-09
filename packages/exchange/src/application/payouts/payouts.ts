@@ -1,4 +1,5 @@
 import { err, ok, type Clock, type Result } from '@engagement-exchange/verification';
+import { earningsOf } from '../../domain/wallet/wallets.ts';
 import type {
   Decision,
   Payout,
@@ -67,7 +68,7 @@ export const payoutsWith = (deps: PayoutDeps) => ({
       const usableAt = destination.createdAt + deps.policy.destinationDelayMs;
       if (usableAt > now) return err({ kind: 'destination_not_ready', usableAt });
       const id = await payouts.newId();
-      const wallet = { kind: 'user_wallet', userId: request.userId } as const;
+      const wallet = earningsOf(request.userId);
       const posted = await ledger.postEntry({
         idempotencyKey: `payout_request:${id}`,
         kind: 'payout_request',
@@ -117,7 +118,7 @@ export const payoutsWith = (deps: PayoutDeps) => ({
         const counter =
           decision.state === 'settled'
             ? ({ kind: 'provider_clearing', provider: 'manual' } as const)
-            : ({ kind: 'user_wallet', userId: payout.userId } as const);
+            : earningsOf(payout.userId);
         const posted = await ledger.postEntry({
           idempotencyKey: `${keyOf(decision)}:${id}`,
           kind: keyOf(decision),

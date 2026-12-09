@@ -17,6 +17,7 @@ import {
   type SpotPolicy,
 } from '../../domain/holds/spot.ts';
 import type { Performer } from '../../domain/tasks/reservation.ts';
+import { earningsOf, pendingEarningsOf } from '../../domain/wallet/wallets.ts';
 import type { HoldReader, SpotHold, VersionedHold } from '../../ports/holds/hold-repository.ts';
 import type { TaskCheckRecord, TaskReader, TaskScope } from '../../ports/tasks/task-repository.ts';
 import type { StrikeRecord } from '../../ports/trust/trust-store.ts';
@@ -260,14 +261,14 @@ const applyDecision = (
     }
     const reservation = await tasks.lock(hold.reservationId);
     if (reservation === undefined) throw new Error(`hold ${hold.id} has no reservation`);
-    const pending = { kind: 'user_pending', userId: hold.userId } as const;
+    const pending = pendingEarningsOf(hold.userId);
     const escrow = { kind: 'campaign_escrow', campaignId: hold.campaignId } as const;
     if (decision.kind === 'release') {
       await holds.save(resolve(hold, 'released', decision.reason, now), version);
       await tasks.settle(reservation, { state: 'released' });
       await post(ledger, hold, 'release', currency, [
         { account: pending, minor: -hold.rewardMinor },
-        { account: { kind: 'user_wallet', userId: hold.userId }, minor: hold.rewardMinor },
+        { account: earningsOf(hold.userId), minor: hold.rewardMinor },
         { account: escrow, minor: -hold.feeMinor },
         { account: { kind: 'platform_revenue' }, minor: hold.feeMinor },
       ]);

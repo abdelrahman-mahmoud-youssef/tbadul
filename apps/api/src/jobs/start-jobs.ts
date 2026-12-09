@@ -44,6 +44,10 @@ const startExchangeJobs = async (queue: JobQueue, exchange: Exchange, log: JobLo
     log.info({ performerPlatformAccountId, ...summary }, 'performer re-checked');
   });
   await queue.work(tickJob, async () => {
+    const split = await exchange.wallet.split();
+    if (split.moved > 0 || split.refused.length > 0) {
+      log.warn({ ...split }, 'legacy wallet money moved after the split');
+    }
     const summary = await exchange.holds.tick(queue);
     log.info({ ...summary }, 'exchange tick');
   });

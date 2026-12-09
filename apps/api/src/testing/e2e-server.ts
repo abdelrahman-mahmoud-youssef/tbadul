@@ -1,5 +1,6 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import { startTestDatabase } from '@engagement-exchange/db/testing/database';
+import { walletKind } from '@engagement-exchange/contracts';
 import { z } from 'zod';
 import { createApp } from '../app.ts';
 import { randomUUID } from 'node:crypto';
@@ -36,6 +37,7 @@ const created = await createApp(
       CAMPAIGN_ANALYTICS_ENABLED: 'true',
       SETTINGS_ENABLED: 'true',
       LANDING_SECTIONS_ENABLED: 'true',
+      WALLET_TRANSFER_ENABLED: 'true',
       ...settings.E2E_OVERRIDES,
     },
   ),
@@ -73,7 +75,11 @@ const commands = {
   failing: z.object({ handle, failing: z.boolean() }),
   advance: z.object({ ms: z.number().int().positive() }),
   admin: z.object({ email: z.email() }),
-  credit: z.object({ email: z.email(), amountMinor: z.coerce.bigint().positive() }),
+  credit: z.object({
+    email: z.email(),
+    amountMinor: z.coerce.bigint().positive(),
+    wallet: walletKind.default('campaign'),
+  }),
 };
 
 const telegram = fakeTelegramBot();
@@ -119,13 +125,14 @@ const routes: Record<string, (body: unknown) => unknown> = {
     return { tick, rechecks, invariants: await exchange.reconcile() };
   },
   'POST /credit': async (body) => {
-    const { email, amountMinor } = commands.credit.parse(body);
+    const { email, amountMinor, wallet } = commands.credit.parse(body);
     const user = await exchange.users.byEmail(email);
     if (user === undefined) throw new Error('no such user');
     const credited = await exchange.trust.credit({
       reference: randomUUID(),
       userId: user.id,
       amountMinor,
+      wallet,
       memo: 'end-to-end seed',
       actorUserId: user.id,
     });

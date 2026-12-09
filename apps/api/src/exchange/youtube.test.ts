@@ -117,7 +117,7 @@ describe.skipIf(databaseUrl === null)('YouTube subscribe tasks', () => {
       parsed(
         walletResponse,
         await call(test.app, 'GET', '/api/wallet', { cookie: who.performer.cookie }),
-      ).wallet.available.amountMinor;
+      ).wallet.earnings.amountMinor;
 
     expect(linked.platforms.find((entry) => entry.platform === 'youtube')?.used).toBe(1);
     expect(feed.items).toContainEqual(

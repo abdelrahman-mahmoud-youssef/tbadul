@@ -13,6 +13,11 @@ const entry = (tx: Transaction, key: string) =>
     insert into ledger_entries (idempotency_key, kind, ref_type, ref_id, currency)
     values (${key}, 'corrupt', 'test', 'test', 'EGP') returning id`);
 
+const account = (tx: Transaction, kind: string, userId: string) =>
+  tx.execute(sql`
+    insert into ledger_accounts (kind, owner_user_id, currency, tracked)
+    values (${kind}, ${userId}, 'EGP', true) on conflict do nothing`);
+
 export const corruptions: Record<
   InvariantId,
   (tx: Transaction, seeded: Seeded) => Promise<unknown>
@@ -27,7 +32,7 @@ export const corruptions: Record<
   'I-2': (tx, { userId }) =>
     tx.execute(sql`
       update ledger_accounts set balance = balance + 1
-      where owner_user_id = ${userId} and kind = 'user_pending'`),
+      where owner_user_id = ${userId} and kind = 'user_earnings_pending'`),
   'I-3': (tx, { targetId }) =>
     tx.execute(
       sql`update campaign_targets set slots_total = slots_total + 1 where id = ${targetId}`,
@@ -53,6 +58,23 @@ export const corruptions: Record<
         channel, destination_id, first_withdrawal)
       select ${userId}, 100, 'EGP', 'requested', 'manual', gen_random_uuid(), 'vodafone_cash',
         id, true from destination`),
+  'I-9': async (tx, { userId }) => {
+    await account(tx, 'user_wallet', userId);
+    return tx.execute(sql`
+      update ledger_accounts set balance = balance + 1
+      where owner_user_id = ${userId} and kind = 'user_wallet'`);
+  },
+  'I-10': async (tx, { userId }) => {
+    await account(tx, 'user_campaign', userId);
+    await account(tx, 'user_earnings', userId);
+    const { rows } = await entry(tx, `corrupt:${crypto.randomUUID()}`);
+    return tx.execute(sql`
+      insert into ledger_postings (entry_id, account_id, currency, amount)
+      select ${rows[0]?.id ?? ''}::uuid, id, 'EGP',
+        case when kind = 'user_campaign' then -1 else 1 end
+      from ledger_accounts
+      where owner_user_id = ${userId} and kind in ('user_campaign', 'user_earnings')`);
+  },
 };
 
 export const withoutRules = async (tx: Transaction): Promise<void> => {

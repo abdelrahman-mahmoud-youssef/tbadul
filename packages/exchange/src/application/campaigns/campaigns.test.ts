@@ -17,7 +17,7 @@ const follow: TargetSpec = {
   rewardMinor: 500n,
 };
 
-const wallet = { kind: 'user_wallet', userId: advertiser } as const;
+const wallet = { kind: 'user_campaign', userId: advertiser } as const;
 const escrowOf = (id: string) => ({ kind: 'campaign_escrow', campaignId: id }) as const;
 
 const topUp = (world: CampaignWorld, minor: bigint) =>

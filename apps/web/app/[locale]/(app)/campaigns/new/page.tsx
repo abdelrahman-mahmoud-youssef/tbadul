@@ -27,6 +27,8 @@ export default async function NewCampaignPage({ searchParams }: NewCampaignPageP
         platform={platform}
         targets={Number.parseInt(single(query.targets) ?? '1', 10) || 1}
         error={single(query.error)}
+        campaignMinor={session.wallet?.campaign.amountMinor ?? '0'}
+        transfer={session.features.walletTransfer}
       />
     </>
   );

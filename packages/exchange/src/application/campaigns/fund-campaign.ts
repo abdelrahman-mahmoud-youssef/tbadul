@@ -1,5 +1,6 @@
 import { err, ok, type Result } from '@engagement-exchange/verification';
 import type { Campaign } from '../../domain/campaigns/campaign.ts';
+import { campaignBalanceOf } from '../../domain/wallet/wallets.ts';
 import { fund } from '../../domain/campaigns/transitions.ts';
 import type { CampaignDeps, CampaignError } from './deps.ts';
 import { owned, transitioned } from './settle.ts';
@@ -20,13 +21,13 @@ export const fundCampaignWith =
         ref: { type: 'campaign', id },
         currency: funded.value.currency,
         postings: [
-          { account: { kind: 'user_wallet', userId: owner }, minor: -budget },
+          { account: campaignBalanceOf(owner), minor: -budget },
           { account: { kind: 'campaign_escrow', campaignId: id }, minor: budget },
         ],
       });
       if (!posted.ok) {
         const available = await scope.ledger.balanceOf(
-          { kind: 'user_wallet', userId: owner },
+          campaignBalanceOf(owner),
           funded.value.currency,
         );
         return err({

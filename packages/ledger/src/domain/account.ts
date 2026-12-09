@@ -1,6 +1,14 @@
+type UserAccountKind =
+  | 'user_wallet'
+  | 'user_pending'
+  | 'user_campaign'
+  | 'user_earnings'
+  | 'user_earnings_pending'
+  | 'payout_in_flight';
+
 export type AccountRef =
   | {
-      readonly kind: 'user_wallet' | 'user_pending' | 'payout_in_flight';
+      readonly kind: UserAccountKind;
       readonly userId: string;
     }
   | { readonly kind: 'campaign_escrow'; readonly campaignId: string }
@@ -11,6 +19,9 @@ export const accountKey = (ref: AccountRef): string => {
   switch (ref.kind) {
     case 'user_wallet':
     case 'user_pending':
+    case 'user_campaign':
+    case 'user_earnings':
+    case 'user_earnings_pending':
     case 'payout_in_flight':
       return `${ref.kind}:${ref.userId}`;
     case 'campaign_escrow':
@@ -26,6 +37,9 @@ export const accountKey = (ref: AccountRef): string => {
 const trackedKinds: ReadonlySet<AccountRef['kind']> = new Set([
   'user_wallet',
   'user_pending',
+  'user_campaign',
+  'user_earnings',
+  'user_earnings_pending',
   'campaign_escrow',
   'payout_in_flight',
 ]);

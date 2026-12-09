@@ -150,7 +150,12 @@ export const userIdOf = async (test: TestApi, user: User): Promise<string> => {
   return row.id;
 };
 
-export const credit = async (test: TestApi, user: User, minor: bigint): Promise<string> => {
+export const credit = async (
+  test: TestApi,
+  user: User,
+  minor: bigint,
+  wallet: 'user_campaign' | 'user_earnings' = 'user_campaign',
+): Promise<string> => {
   const userId = await userIdOf(test, user);
   await drizzleLedger(test.api.database.db).postEntry({
     idempotencyKey: `adjust:${randomUUID()}`,
@@ -159,7 +164,7 @@ export const credit = async (test: TestApi, user: User, minor: bigint): Promise<
     currency: 'EGP',
     postings: [
       { account: { kind: 'provider_clearing', provider: 'manual' }, minor: -minor },
-      { account: { kind: 'user_wallet', userId }, minor },
+      { account: { kind: wallet, userId }, minor },
     ],
   });
   return userId;

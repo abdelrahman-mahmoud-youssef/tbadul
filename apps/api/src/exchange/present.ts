@@ -96,7 +96,8 @@ export const presentCampaign = (campaign: Campaign, extras: CampaignExtras): Cam
 });
 
 export const presentWallet = (summary: WalletSummary): Wallet => ({
-  available: money(summary.availableMinor),
+  campaign: money(summary.campaignMinor),
+  earnings: money(summary.earningsMinor),
   pending: money(summary.pendingMinor),
   committed: money(summary.committedMinor),
   frozen: summary.frozen,

@@ -58,7 +58,7 @@ describe.skipIf(databaseUrl === null)('campaigns on PostgreSQL', () => {
       .values({ name: 'adv', email: `${randomUUID()}@example.test`, updatedAt: new Date() })
       .returning({ id: auth_users.id });
     const id = user?.id ?? '';
-    const wallet: AccountRef = { kind: 'user_wallet', userId: id };
+    const wallet: AccountRef = { kind: 'user_campaign', userId: id };
     await drizzleLedger(db).postEntry({
       idempotencyKey: randomUUID(),
       kind: 'adjust',

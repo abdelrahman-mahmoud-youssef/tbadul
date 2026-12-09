@@ -23,9 +23,13 @@ const person = async (browser: Browser): Promise<Person> => {
   return { page, request: page.request, email };
 };
 
-const advertiser = async (browser: Browser, credit = '100000'): Promise<Person> => {
+const advertiser = async (
+  browser: Browser,
+  credit = '100000',
+  wallet: 'campaign' | 'earnings' = 'campaign',
+): Promise<Person> => {
   const someone = await person(browser);
-  await control('/credit', { email: someone.email, amountMinor: credit });
+  await control('/credit', { email: someone.email, amountMinor: credit, wallet });
   return someone;
 };
 
@@ -51,10 +55,15 @@ const performer = async (browser: Browser): Promise<Person & { readonly handle: 
   return { ...someone, handle };
 };
 
-const availableMinor = async (someone: Person): Promise<string> => {
+const balanceOf = async (
+  someone: Person,
+  wallet: 'campaign' | 'earnings' | 'pending',
+): Promise<string> => {
   const reply = await someone.request.get('/api/wallet');
-  return ((await reply.json()) as { wallet: { available: { amountMinor: string } } }).wallet
-    .available.amountMinor;
+  const body = (await reply.json()) as {
+    wallet: Record<typeof wallet, { amountMinor: string }>;
+  };
+  return body.wallet[wallet].amountMinor;
 };
 
 const createFunded = async (owner: Person, slots: number): Promise<string> => {
@@ -102,12 +111,13 @@ test('funds a campaign, holds the reward of a follow and releases it after seven
   const doer = await performer(browser);
 
   await reserveAndFollow(doer, brand);
-  expect(await availableMinor(doer)).toBe('0');
+  expect(await balanceOf(doer, 'earnings')).toBe('0');
+  expect(await balanceOf(doer, 'pending')).toBe('500');
   await endTheHold();
 
   await doer.page.goto('/history');
   await expect(doer.page.getByText(messages.exchange.reservationStates.released)).toBeVisible();
-  expect(await availableMinor(doer)).toBe('500');
+  expect(await balanceOf(doer, 'earnings')).toBe('500');
   await owner.page.reload();
   await expect(
     owner.page.getByText(messages.exchange.campaignStates.completed).first(),
@@ -133,7 +143,7 @@ test('reverses a hold when the follow is withdrawn and opens the slot again', as
 
   await doer.page.goto('/history');
   await expect(doer.page.getByText(messages.exchange.reversalReasons.unfollowed)).toBeVisible();
-  expect(await availableMinor(doer)).toBe('0');
+  expect(await balanceOf(doer, 'earnings')).toBe('0');
   const next = await performer(browser);
   await next.page.goto('/tasks');
   await expect(next.page.getByRole('listitem').filter({ hasText: `@${brand}` })).toBeVisible();
@@ -142,7 +152,7 @@ test('reverses a hold when the follow is withdrawn and opens the slot again', as
 test('cancels a funded campaign and refunds what nobody took', async ({ browser }) => {
   const owner = await advertiser(browser);
   await createFunded(owner, 2);
-  expect(await availableMinor(owner)).toBe('98800');
+  expect(await balanceOf(owner, 'campaign')).toBe('98800');
 
   await owner.page.getByRole('button', { name: messages.campaigns.cancel }).click();
   await owner.page.getByRole('button', { name: messages.campaigns.confirmCancel }).click();
@@ -150,7 +160,7 @@ test('cancels a funded campaign and refunds what nobody took', async ({ browser 
   await expect(
     owner.page.getByText(messages.exchange.campaignStates.cancelled).first(),
   ).toBeVisible();
-  expect(await availableMinor(owner)).toBe('100000');
+  expect(await balanceOf(owner, 'campaign')).toBe('100000');
 });
 
 test('gives the last slot to exactly one of two performers racing for it', async ({ browser }) => {
@@ -187,7 +197,7 @@ test('gives the last slot to exactly one of two performers racing for it', async
 test('waits a day on a new payout account, then an admin settles the withdrawal', async ({
   browser,
 }) => {
-  const member = await advertiser(browser, '50000');
+  const member = await advertiser(browser, '50000', 'earnings');
   const destination = `010${String(Date.now()).slice(-8)}`;
   const { page } = member;
   const withdraw = async () => {
@@ -206,7 +216,7 @@ test('waits a day on a new payout account, then an admin settles the withdrawal'
   await withdraw();
   await expect(page.getByText(messages.withdrawals.requested)).toBeVisible();
   await expect(page.getByText(`•••• ${destination.slice(-3)}`)).toBeVisible();
-  expect(await availableMinor(member)).toBe('30000');
+  expect(await balanceOf(member, 'earnings')).toBe('30000');
 
   const adminContext = await browser.newContext({ locale: 'ar' });
   const admin = await adminContext.newPage();
@@ -225,6 +235,30 @@ test('waits a day on a new payout account, then an admin settles the withdrawal'
   await page.goto('/wallet');
   await expect(page.getByText(messages.exchange.payoutStates.settled)).toBeVisible();
   expect(await tick()).toBe(true);
+});
+
+test('moves earnings one way into the campaign balance and offers it when a draft is short', async ({
+  browser,
+}) => {
+  const earner = await advertiser(browser, '5000', 'earnings');
+  const { page } = earner;
+
+  await page.goto('/campaigns/new');
+  await page.getByLabel(messages.campaigns.slotsLabel).fill('10');
+  await expect(page.getByRole('link', { name: messages.wallet.short.transfer })).toBeVisible();
+  await page.getByRole('link', { name: messages.wallet.short.transfer }).click();
+  await expect(page).toHaveURL(/\/wallet#transfer-title$/);
+  await page.getByLabel(messages.wallet.transfer.amountLabel).fill('20');
+  await page.getByRole('button', { name: messages.wallet.transfer.submit }).click();
+  await expect(page.getByText(messages.wallet.transfer.done)).toBeVisible();
+  expect(await balanceOf(earner, 'campaign')).toBe('2000');
+  expect(await balanceOf(earner, 'earnings')).toBe('3000');
+
+  await page.getByLabel(messages.wallet.transfer.amountLabel).fill('31');
+  await page.getByRole('button', { name: messages.wallet.transfer.submit }).click();
+  await expect(page.getByText(messages.errors.insufficient_earnings)).toBeVisible();
+  const campaignHistory = page.getByRole('region', { name: messages.wallet.campaignTitle });
+  await expect(campaignHistory.getByText(messages.exchange.entryKinds.transfer)).toBeVisible();
 });
 
 test('rings the bell for a credit and clears it when everything is read', async ({ browser }) => {

@@ -1,11 +1,15 @@
 import { z } from 'zod';
-import { minorAmount, moneyJson, pageOf } from './money.ts';
+import { cursorPage, minorAmount, moneyJson, pageOf } from './money.ts';
 import { isoTime } from './vocabulary.ts';
 
 export const signedMinorAmount = z.string().regex(/^-?\d{1,18}$/);
 
+export const walletKind = z.enum(['campaign', 'earnings']);
+export type WalletKind = z.infer<typeof walletKind>;
+
 export const wallet = z.object({
-  available: moneyJson,
+  campaign: moneyJson,
+  earnings: moneyJson,
   pending: moneyJson,
   committed: moneyJson,
   frozen: z.boolean(),
@@ -14,6 +18,15 @@ export type Wallet = z.infer<typeof wallet>;
 
 export const walletResponse = z.object({ wallet });
 export type WalletResponse = z.infer<typeof walletResponse>;
+
+export const statementQuery = cursorPage.extend({ wallet: walletKind.default('campaign') });
+export type StatementQuery = z.infer<typeof statementQuery>;
+
+export const transferRequest = z.object({
+  amountMinor: minorAmount.refine((digits) => BigInt(digits) > 0n),
+  key: z.uuid(),
+});
+export type TransferRequest = z.infer<typeof transferRequest>;
 
 export const statementLine = z.object({
   id: z.uuid(),

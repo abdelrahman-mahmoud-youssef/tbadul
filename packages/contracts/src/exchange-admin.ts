@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { campaign, campaignListQuery } from './campaigns.ts';
 import { cursorPage, pageOf } from './money.ts';
-import { payout, payoutState, signedMinorAmount, wallet } from './wallet.ts';
+import { payout, payoutState, signedMinorAmount, wallet, walletKind } from './wallet.ts';
 import { costUnit, isoTime, sourceName, strikeReason } from './vocabulary.ts';
 
 const reason = z.string().trim().min(1).max(500);
@@ -38,6 +38,7 @@ export const adjustmentRequest = z.object({
   reference: z.uuid(),
   userId: z.uuid(),
   amountMinor: signedMinorAmount,
+  wallet: walletKind.default('campaign'),
   memo: reason,
 });
 export type AdjustmentRequest = z.infer<typeof adjustmentRequest>;

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { claim } from './claims.ts';
 import { isoTime, platform, userRole } from './vocabulary.ts';
+import { wallet } from './wallet.ts';
 
 const off = z.boolean().default(false);
 
@@ -14,6 +15,7 @@ export const features = z.object({
   instagram: off,
   telegram: off,
   youtube: off,
+  walletTransfer: off,
 });
 export type Features = z.infer<typeof features>;
 
@@ -30,6 +32,7 @@ export const meResponse = z.object({
   }),
   exchange: z.boolean(),
   features: features.default(features.parse({})),
+  wallet: wallet.optional(),
 });
 export type MeResponse = z.infer<typeof meResponse>;
 

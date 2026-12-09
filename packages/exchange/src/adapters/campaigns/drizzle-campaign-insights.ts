@@ -60,7 +60,7 @@ export const drizzleCampaignInsights = (db: Executor) => ({
           join ledger_postings p on p.entry_id = e.id
           join ledger_accounts a on a.id = p.account_id
           where e.kind in ('cancel_refund', 'sweep') and e.ref_type = 'campaign'
-            and e.ref_id = ${campaignId} and a.kind = 'user_wallet') as refunded
+            and e.ref_id = ${campaignId} and a.kind in ('user_wallet', 'user_campaign')) as refunded
       from holds where campaign_id = ${campaignId}`);
     const series = await db.execute<{
       day: string;

@@ -82,7 +82,7 @@ describe.skipIf(databaseUrl === null)('exchange administration', () => {
 
     expect(first.status).toBe(201);
     expect(parsed(adjustmentResponse, again)).toEqual(parsed(adjustmentResponse, first));
-    expect(wallet.available.amountMinor).toBe('10000');
+    expect(wallet.campaign.amountMinor).toBe('10000');
   });
 
   it('refuses a debit beyond the balance and freezes and lifts withdrawals', async () => {
@@ -106,7 +106,7 @@ describe.skipIf(databaseUrl === null)('exchange administration', () => {
 
     expect(debit.status).toBe(402);
     expect(errorOf(debit)).toEqual({
-      code: 'insufficient_funds',
+      code: 'insufficient_campaign_balance',
       details: { requiredMinor: '500', availableMinor: '0' },
     });
     expect(parsed(userExchangeSummary, frozen).freeze?.reason).toBe('review');

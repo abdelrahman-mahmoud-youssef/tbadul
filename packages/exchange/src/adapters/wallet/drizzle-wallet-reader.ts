@@ -6,10 +6,16 @@ import {
   withdrawalFreezes,
 } from '@engagement-exchange/db';
 import type { Executor } from '@engagement-exchange/ledger';
-import { and, desc, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, lt, ne, or, sql } from 'drizzle-orm';
+import {
+  legacyEntryWallets,
+  splitEntryKind,
+  type WalletKind,
+} from '../../domain/wallet/wallets.ts';
 
 export interface WalletSummary {
-  readonly availableMinor: bigint;
+  readonly campaignMinor: bigint;
+  readonly earningsMinor: bigint;
   readonly pendingMinor: bigint;
   readonly committedMinor: bigint;
   readonly frozen: boolean;
@@ -22,6 +28,16 @@ export interface StatementLine {
   readonly postedAt: number;
 }
 
+const accountKinds = {
+  campaign: 'user_campaign',
+  earnings: 'user_earnings',
+} as const;
+
+const legacyKindsOf = (wallet: WalletKind) =>
+  Object.entries(legacyEntryWallets)
+    .filter(([, owner]) => owner === wallet)
+    .map(([kind]) => kind);
+
 export const drizzleWalletReader = (db: Executor) => ({
   summary: async (userId: string): Promise<WalletSummary> => {
     const own = await db
@@ -30,7 +46,7 @@ export const drizzleWalletReader = (db: Executor) => ({
       .where(
         and(
           eq(ledgerAccounts.ownerUserId, userId),
-          inArray(ledgerAccounts.kind, ['user_wallet', 'user_pending']),
+          inArray(ledgerAccounts.kind, ['user_campaign', 'user_earnings', 'user_earnings_pending']),
         ),
       );
     const [committed] = await db
@@ -46,8 +62,9 @@ export const drizzleWalletReader = (db: Executor) => ({
       .where(and(eq(withdrawalFreezes.userId, userId), isNull(withdrawalFreezes.liftedAt)));
     const balanceOf = (kind: string) => own.find((row) => row.kind === kind)?.balance ?? 0n;
     return {
-      availableMinor: balanceOf('user_wallet'),
-      pendingMinor: balanceOf('user_pending'),
+      campaignMinor: balanceOf('user_campaign'),
+      earningsMinor: balanceOf('user_earnings'),
+      pendingMinor: balanceOf('user_earnings_pending'),
       committedMinor: BigInt(committed?.total ?? '0'),
       frozen: freeze !== undefined,
     };
@@ -55,6 +72,7 @@ export const drizzleWalletReader = (db: Executor) => ({
 
   statement: async (
     userId: string,
+    wallet: WalletKind,
     limit: number,
     before?: string,
   ): Promise<readonly StatementLine[]> => {
@@ -71,7 +89,14 @@ export const drizzleWalletReader = (db: Executor) => ({
       .where(
         and(
           eq(ledgerAccounts.ownerUserId, userId),
-          eq(ledgerAccounts.kind, 'user_wallet'),
+          ne(ledgerEntries.kind, splitEntryKind),
+          or(
+            eq(ledgerAccounts.kind, accountKinds[wallet]),
+            and(
+              eq(ledgerAccounts.kind, 'user_wallet'),
+              inArray(ledgerEntries.kind, legacyKindsOf(wallet)),
+            ),
+          ),
           before === undefined ? undefined : lt(ledgerPostings.id, before),
         ),
       )

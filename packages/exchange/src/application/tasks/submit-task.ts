@@ -2,6 +2,7 @@ import { cooldownAfter } from '@engagement-exchange/social-accounts';
 import { err, ok, type Result } from '@engagement-exchange/verification';
 import { planHold } from '../../domain/holds/hold.ts';
 import { submittable, type Reservation } from '../../domain/tasks/reservation.ts';
+import { pendingEarningsOf } from '../../domain/wallet/wallets.ts';
 import type { ReservationView } from '../../ports/tasks/task-repository.ts';
 import type { TaskDeps, TaskError } from './deps.ts';
 import { askVerifier } from './reserve-task.ts';
@@ -98,7 +99,7 @@ export const submitTaskWith =
               account: { kind: 'campaign_escrow', campaignId: target.campaignId },
               minor: -target.rewardMinor,
             },
-            { account: { kind: 'user_pending', userId }, minor: target.rewardMinor },
+            { account: pendingEarningsOf(userId), minor: target.rewardMinor },
           ],
         });
         if (!posted.ok)

@@ -75,9 +75,9 @@ test('credits a wallet once and freezes and lifts withdrawals', async ({ page, r
   await page.getByRole('button', { name: users.submitCredit }).click();
   await expect(page.getByText(users.done.credited)).toBeVisible();
   const wallet = (await (await request.get('/api/wallet')).json()) as {
-    wallet: { available: { amountMinor: string } };
+    wallet: { campaign: { amountMinor: string } };
   };
-  expect(wallet.wallet.available.amountMinor).toBe('12050');
+  expect(wallet.wallet.campaign.amountMinor).toBe('12050');
 
   await page.getByLabel(users.reasonLabel).fill('review');
   await page.getByRole('button', { name: users.freeze }).click();

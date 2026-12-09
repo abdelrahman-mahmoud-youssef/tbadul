@@ -104,6 +104,7 @@ export type {
   TargetProgress,
 } from './adapters/campaigns/drizzle-campaign-insights.ts';
 export type { StatementLine, WalletSummary } from './adapters/wallet/drizzle-wallet-reader.ts';
+export type { TransferError } from './application/wallet/transfer.ts';
 export type { ResolveError, TargetRequest } from './application/campaigns/resolve-targets.ts';
 export {
   createExchange,

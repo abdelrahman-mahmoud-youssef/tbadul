@@ -187,7 +187,7 @@ describe.skipIf(databaseUrl === null)('Telegram linking and join tasks', () => {
       parsed(
         walletResponse,
         await call(test.app, 'GET', '/api/wallet', { cookie: who.performer.cookie }),
-      ).wallet.available.amountMinor;
+      ).wallet.earnings.amountMinor;
 
     expect(refused.body).toMatchObject({
       error: {
