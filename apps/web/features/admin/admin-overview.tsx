@@ -9,7 +9,7 @@ import { getTranslations } from 'next-intl/server';
 import { EmptyState } from '@/components/states/empty-state';
 import { formatDateTime, formatNumber } from '@/lib/format';
 import { serverRequest } from '@/lib/server-api';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { addPoolAccount, togglePoolAccount } from './pool-actions';
 import { fieldClass as baseField } from '@/lib/field-class';
 
@@ -111,6 +111,11 @@ export async function AdminOverview({ added, error }: AdminOverviewProps) {
             icon={<ShieldCheck aria-hidden="true" />}
             title={t('emptyTitle')}
             body={t('emptyBody')}
+            action={
+              <a href="#pool-account" className={buttonVariants({ size: 'lg' })}>
+                {t('emptyAction')}
+              </a>
+            }
           />
         ) : (
           <ul className="flex flex-col gap-3">

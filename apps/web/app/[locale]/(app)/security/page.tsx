@@ -2,6 +2,8 @@ import { ShieldCheck } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { PageHeader } from '@/components/shell/page-header';
 import { EmptyState } from '@/components/states/empty-state';
+import { buttonVariants } from '@/components/ui/button';
+import { LocaleLink } from '@/i18n/locale-link';
 import { TwoFactorEnrol } from '@/features/two-factor/two-factor-enrol';
 import { currentSession } from '@/lib/session';
 
@@ -15,6 +17,11 @@ export default async function SecurityPage() {
           icon={<ShieldCheck aria-hidden="true" />}
           title={t('enabledTitle')}
           body={t('enabledBody')}
+          action={
+            <LocaleLink href="/home" className={buttonVariants({ size: 'lg' })}>
+              {t('enabledAction')}
+            </LocaleLink>
+          }
         />
       ) : (
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">

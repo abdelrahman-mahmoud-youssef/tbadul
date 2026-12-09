@@ -1,6 +1,7 @@
 import { campaignPage, type Campaign } from '@engagement-exchange/contracts';
 import { Megaphone, Plus } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
+import { PlatformIcon } from '@/components/platform/platform-icon';
 import { EmptyState } from '@/components/states/empty-state';
 import { buttonVariants } from '@/components/ui/button';
 import { LocaleLink } from '@/i18n/locale-link';
@@ -44,7 +45,7 @@ export async function CampaignList() {
   return (
     <div className="flex flex-col gap-4">
       <div>{create}</div>
-      <ul className="flex flex-col gap-3">
+      <ul className="grid gap-3 lg:grid-cols-2">
         {page.items.map((campaign) => {
           const done = doneOf(campaign);
           const total = totalOf(campaign);
@@ -55,7 +56,10 @@ export async function CampaignList() {
                 className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5 transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-lg font-bold">{campaign.title}</h2>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <PlatformIcon id={campaign.platform} small />
+                    <h2 className="truncate text-lg font-bold">{campaign.title}</h2>
+                  </div>
                   <span className="rounded-full bg-secondary px-3 py-1 text-sm text-secondary-foreground">
                     {vocabulary(`campaignStates.${campaign.state}`)}
                   </span>

@@ -105,6 +105,12 @@ export async function TaskFeed({ filters }: { readonly filters: FeedFilters | un
           icon={<ListChecks aria-hidden="true" />}
           title={t('emptyTitle')}
           body={t('emptyBody')}
+          action={
+            <LocaleLink href="/accounts" className={buttonVariants({ size: 'lg' })}>
+              <UserRound aria-hidden="true" />
+              {t('emptyAction')}
+            </LocaleLink>
+          }
         />
       </>
     );

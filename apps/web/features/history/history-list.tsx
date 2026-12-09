@@ -1,7 +1,8 @@
 import { reservationPage } from '@engagement-exchange/contracts';
-import { History } from 'lucide-react';
+import { History, ListChecks } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { EmptyState } from '@/components/states/empty-state';
+import { buttonVariants } from '@/components/ui/button';
 import { LocaleLink } from '@/i18n/locale-link';
 import { formatDateTime } from '@/lib/format';
 import { formatMoney } from '@/lib/money';
@@ -20,6 +21,12 @@ export async function HistoryList() {
         icon={<History aria-hidden="true" />}
         title={t('emptyTitle')}
         body={t('emptyBody')}
+        action={
+          <LocaleLink href="/tasks" className={buttonVariants({ size: 'lg' })}>
+            <ListChecks aria-hidden="true" />
+            {t('emptyAction')}
+          </LocaleLink>
+        }
       />
     );
   }
