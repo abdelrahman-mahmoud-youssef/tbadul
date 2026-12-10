@@ -1,4 +1,5 @@
 export * from './account-claims.ts';
+export * from './announcements.ts';
 export * from './auth.ts';
 export * from './campaigns.ts';
 export * from './exchange.ts';

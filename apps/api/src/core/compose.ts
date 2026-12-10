@@ -78,6 +78,7 @@ export interface Features {
   readonly youtube: boolean;
   readonly walletTransfer: boolean;
   readonly accountHide: boolean;
+  readonly announcementBanner: boolean;
 }
 
 export interface TelegramParts {
@@ -218,6 +219,7 @@ const featuresOf = (env: Env, exchange: boolean): Features => ({
   youtube: env.YOUTUBE_ENABLED && env.YOUTUBE_API_KEY !== undefined,
   walletTransfer: exchange && env.WALLET_TRANSFER_ENABLED,
   accountHide: exchange && env.ACCOUNT_HIDE_ENABLED,
+  announcementBanner: exchange && env.ANNOUNCEMENT_BANNER_ENABLED,
 });
 
 export const composeApi = (env: Env, warn: Warn, parts: ApiParts = {}): Result<Api, string> => {

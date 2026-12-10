@@ -54,7 +54,7 @@ export interface Reply {
 
 export const call = async (
   app: NestFastifyApplication,
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   url: string,
   options: { readonly cookie?: string; readonly body?: unknown } = {},
 ): Promise<Reply> => {

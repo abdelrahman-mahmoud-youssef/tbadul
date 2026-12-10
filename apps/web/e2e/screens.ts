@@ -24,6 +24,12 @@ export const screens: readonly Screen[] = [
     as: 'admin',
   },
   {
+    name: 'admin-settings',
+    path: '/admin/settings',
+    heading: messages.adminSettings.title,
+    as: 'secure-admin',
+  },
+  {
     name: 'admin-users',
     path: '/admin/users',
     heading: messages.adminUsers.title,

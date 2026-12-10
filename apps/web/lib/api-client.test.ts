@@ -32,6 +32,7 @@ const me = {
     youtube: false,
     walletTransfer: false,
     accountHide: false,
+    announcementBanner: false,
   },
 };
 

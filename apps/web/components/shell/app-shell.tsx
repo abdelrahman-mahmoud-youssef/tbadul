@@ -10,16 +10,16 @@ import { barItemsFor, navGroupsFor, searchItemsFor } from './nav-model';
 import { NotificationBell } from './notification-bell';
 import { SearchLauncher } from './search-launcher';
 import { navIcons, Sidebar, sidebarId } from './sidebar';
+import { AnnouncementSlot } from './announcement-slot';
 import { SiteFooter } from './site-footer';
 import { UserMenu } from './user-menu';
 
 interface AppShellProps {
   readonly session: MeResponse;
-  readonly banner?: ReactNode;
   readonly children: ReactNode;
 }
 
-export async function AppShell({ session, banner, children }: AppShellProps) {
+export async function AppShell({ session, children }: AppShellProps) {
   const [t, locale] = await Promise.all([getTranslations(), getLocale()]);
   const groupOf = new Map(
     navGroupsFor(session).flatMap((group) =>
@@ -38,7 +38,7 @@ export async function AppShell({ session, banner, children }: AppShellProps) {
     <div className="min-h-dvh lg:grid lg:grid-cols-[18rem_minmax(0,1fr)]">
       <Sidebar session={session} />
       <div className="flex min-w-0 flex-col">
-        {banner}
+        {session.features.announcementBanner && <AnnouncementSlot />}
         <header className="sticky top-0 z-30 border-b border-border bg-background/95 pt-[env(safe-area-inset-top)] backdrop-blur">
           <div className="mx-auto flex h-16 w-full max-w-5xl items-center gap-2 px-4 md:px-8">
             <button

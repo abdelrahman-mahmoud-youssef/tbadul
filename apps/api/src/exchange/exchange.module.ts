@@ -1,5 +1,6 @@
 import type { Exchange } from '@engagement-exchange/exchange';
 import { Module, type DynamicModule } from '@nestjs/common';
+import { AnnouncementAdminController, AnnouncementController } from './announcements.controller.ts';
 import { CampaignsController } from './campaigns.controller.ts';
 import { ExchangeAdminController } from './exchange-admin.controller.ts';
 import { NotificationsController } from './notifications.controller.ts';
@@ -20,6 +21,8 @@ export class ExchangeModule {
         ExchangeAdminController,
         PayoutAdminController,
         NotificationsController,
+        AnnouncementController,
+        AnnouncementAdminController,
       ],
       providers: [{ provide: EXCHANGE, useValue: exchange }],
     };

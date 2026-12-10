@@ -39,6 +39,7 @@ const created = await createApp(
       LANDING_SECTIONS_ENABLED: 'true',
       WALLET_TRANSFER_ENABLED: 'true',
       ACCOUNT_HIDE_ENABLED: 'true',
+      ANNOUNCEMENT_BANNER_ENABLED: 'true',
       ...settings.E2E_OVERRIDES,
     },
   ),

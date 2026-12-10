@@ -9,6 +9,7 @@ import {
   drizzleCampaignInsights,
   drizzlePlatformAccountIds,
 } from './adapters/campaigns/drizzle-campaign-insights.ts';
+import { drizzleAnnouncements } from './adapters/announcements/drizzle-announcements.ts';
 import { drizzleUnitOfWork } from './adapters/drizzle-unit-of-work.ts';
 import {
   drizzleInbox,
@@ -57,6 +58,7 @@ import { splitWalletsWith } from './application/wallet/split-wallets.ts';
 import { transferWith } from './application/wallet/transfer.ts';
 import type { PricingRule } from './domain/campaigns/pricing.ts';
 import type { Random } from './domain/holds/plan.ts';
+import type { AnnouncementDraft } from './ports/announcements/announcements.ts';
 import type { ExchangeVerifier } from './ports/verifier.ts';
 
 export interface ExchangeConfig {
@@ -91,6 +93,7 @@ export const createExchange = (config: ExchangeConfig, deps: ExchangeDeps) => {
   const unitOfWork = <Scope>(scopeOf: (tx: Transaction) => Scope) =>
     drizzleUnitOfWork(db, scopeOf, notifierOf);
   const inbox = drizzleInbox(db);
+  const announcements = drizzleAnnouncements(db);
   const campaignDeps: CampaignDeps = {
     unitOfWork: unitOfWork((tx: Transaction) => ({
       campaigns: drizzleCampaignRepository(tx),
@@ -195,6 +198,13 @@ export const createExchange = (config: ExchangeConfig, deps: ExchangeDeps) => {
       unread: (userId: string) => inbox.unread(userId),
       markRead: (userId: string, id: string) => inbox.markRead(userId, id, clock.now()),
       markAllRead: (userId: string) => inbox.markAllRead(userId, clock.now()),
+    },
+    announcements: {
+      live: () => announcements.live(),
+      shownTo: (userId: string) => announcements.shownTo(userId),
+      dismiss: (userId: string, id: string) => announcements.dismiss(userId, id, clock.now()),
+      publish: (draft: AnnouncementDraft) => announcements.publish(draft, clock.now()),
+      retire: () => announcements.retire(clock.now()),
     },
     ops: drizzleOpsReader(db),
     reconcile: reconcileWith({ invariants: drizzleInvariants(db), clock }),

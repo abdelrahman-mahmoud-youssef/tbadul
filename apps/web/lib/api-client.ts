@@ -7,7 +7,7 @@ const defaultTimeoutMs = 10_000;
 export const slowCallTimeoutMs = 30_000;
 
 export interface ApiRequestOptions {
-  readonly method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  readonly method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   readonly body?: unknown;
   readonly origin?: string;
   readonly headers?: Readonly<Record<string, string>>;

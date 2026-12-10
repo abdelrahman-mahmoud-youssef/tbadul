@@ -84,6 +84,7 @@ export const envSchema = z.object({
   YOUTUBE_ENABLED: flag,
   WALLET_TRANSFER_ENABLED: flag,
   ACCOUNT_HIDE_ENABLED: flag,
+  ANNOUNCEMENT_BANNER_ENABLED: flag,
   YOUTUBE_API_KEY: z.string().optional(),
   YOUTUBE_DAILY_UNITS: z.coerce.number().positive().default(4500),
   VERIFICATION_CONFIRM_DELAY_SECONDS: z.coerce.number().int().nonnegative().default(3),

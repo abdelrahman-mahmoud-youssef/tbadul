@@ -166,6 +166,8 @@ describe.skipIf(databaseUrl === null)('database schema', () => {
       );
       expect(tables.rows.map((row) => row.table_name)).toEqual([
         'account_claims',
+        'announcement_dismissals',
+        'announcements',
         'auth_accounts',
         'auth_sessions',
         'auth_two_factors',

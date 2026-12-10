@@ -2,6 +2,7 @@
 
 import {
   adjustmentResponse,
+  announcementResponse,
   adminCampaignResponse,
   adminPayoutResponse,
   adminUserResponse,
@@ -10,6 +11,7 @@ import {
   walletKind,
 } from '@engagement-exchange/contracts';
 import { redirect } from 'next/navigation';
+import { z } from 'zod';
 import { localizedPath, type AppPath } from '@/i18n/paths';
 import { actionLocale } from '@/lib/action-locale';
 import { ApiRequestError } from '@/lib/api-error';
@@ -152,4 +154,29 @@ export async function runReconciliation(): Promise<never> {
     'reconciled',
   );
   return go(`/admin/ops?${query}`);
+}
+
+export async function publishAnnouncement(form: FormData): Promise<never> {
+  const url = formText(form, 'url').trim();
+  const label = formText(form, 'label').trim();
+  const query = await outcome(
+    () =>
+      serverRequest(announcementResponse, '/admin/announcement', {
+        method: 'PUT',
+        body: {
+          body: formText(form, 'body'),
+          ...(url !== '' && { link: { url, label } }),
+        },
+      }),
+    'published',
+  );
+  return go(`/admin/settings?${query}`);
+}
+
+export async function retireAnnouncement(): Promise<never> {
+  const query = await outcome(
+    () => serverRequest(z.undefined(), '/admin/announcement', { method: 'DELETE' }),
+    'retired',
+  );
+  return go(`/admin/settings?${query}`);
 }

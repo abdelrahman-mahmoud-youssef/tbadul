@@ -4,7 +4,7 @@ import { LocaleLink } from '@/i18n/locale-link';
 import type { AppPath } from '@/i18n/paths';
 import { currentSession } from '@/lib/session';
 
-export type AdminSection = 'overview' | 'users' | 'campaigns' | 'payouts' | 'ops';
+export type AdminSection = 'overview' | 'users' | 'campaigns' | 'payouts' | 'ops' | 'settings';
 
 type Needs = 'nothing' | 'exchange' | 'withdrawals';
 
@@ -15,6 +15,7 @@ const sections: readonly (readonly [AdminSection | 'security', AppPath, Needs])[
   ['campaigns', '/admin/campaigns', 'exchange'],
   ['payouts', '/admin/payouts', 'withdrawals'],
   ['ops', '/admin/ops', 'exchange'],
+  ['settings', '/admin/settings', 'nothing'],
 ];
 
 const shown = (needs: Needs, session: MeResponse | null): boolean =>

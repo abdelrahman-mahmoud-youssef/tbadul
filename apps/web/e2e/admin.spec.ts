@@ -51,6 +51,32 @@ test('enrols an admin in two-factor and asks for the code at the next sign-in', 
   await expect(page).toHaveURL('/home');
 });
 
+test('publishes a banner that a member dismisses for good, then retires it', async ({
+  page,
+  browser,
+}) => {
+  const settings = messages.adminSettings.announcement;
+  const body = `ملاحظة ${String(Date.now())}`;
+  await signInAs(page.request, 'secure-admin');
+  await page.goto('/admin/settings');
+  await page.getByLabel(settings.bodyLabel).fill(body);
+  await page.getByRole('button', { name: settings.publish }).click();
+  await expect(page.getByText(settings.published)).toBeVisible();
+
+  const member = await (await browser.newContext({ locale: 'ar' })).newPage();
+  await signInAs(member.request, 'user');
+  await member.goto('/home');
+  const banner = member.getByRole('complementary', { name: messages.shell.announcement.label });
+  await expect(banner).toContainText(body);
+  await banner.getByRole('button', { name: messages.shell.announcement.dismiss }).click();
+  await expect(banner).toHaveCount(0);
+  await member.reload();
+  await expect(member.getByText(body)).toHaveCount(0);
+
+  await page.getByRole('button', { name: settings.retire }).click();
+  await expect(page.getByText(settings.retired)).toBeVisible();
+});
+
 test('runs reconciliation on demand and lists every check', async ({ page }) => {
   await signInAs(page.request, 'secure-admin');
   await page.goto('/admin/ops');

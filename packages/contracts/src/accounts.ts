@@ -17,6 +17,7 @@ export const features = z.object({
   youtube: off,
   walletTransfer: off,
   accountHide: off,
+  announcementBanner: off,
 });
 export type Features = z.infer<typeof features>;
 
