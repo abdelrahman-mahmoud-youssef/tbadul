@@ -5,7 +5,7 @@ import {
   announcementResponse,
   adminCampaignResponse,
   adminPayoutResponse,
-  adminUserResponse,
+  adminUserSearch,
   reconcileResponse,
   userExchangeSummary,
   walletKind,
@@ -36,17 +36,21 @@ const userPath = (form: FormData): AppPath =>
   `/admin/users/${encodeURIComponent(formText(form, 'userId'))}`;
 
 export async function findUser(form: FormData): Promise<never> {
-  const email = formText(form, 'email');
+  const term = formText(form, 'q').trim();
+  const query = `q=${encodeURIComponent(term)}`;
   let path: AppPath;
   try {
-    const { user } = await serverRequest(
-      adminUserResponse,
-      `/admin/users?email=${encodeURIComponent(email)}`,
-    );
-    path = `/admin/users/${user.id}`;
+    const { items } = await serverRequest(adminUserSearch, `/admin/users/search?${query}`);
+    const [only] = items;
+    path =
+      items.length === 1 && only !== undefined
+        ? `/admin/users/${only.id}`
+        : items.length === 0
+          ? `/admin/users?error=not_found&${query}`
+          : `/admin/users?${query}`;
   } catch (error) {
     if (!(error instanceof ApiRequestError)) throw error;
-    path = `/admin/users?error=${error.error.code}&email=${encodeURIComponent(email)}`;
+    path = `/admin/users?error=${error.error.code}&${query}`;
   }
   return go(path);
 }

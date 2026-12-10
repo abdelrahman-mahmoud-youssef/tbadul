@@ -107,5 +107,11 @@ export type AdminUserQuery = z.infer<typeof adminUserQuery>;
 export const adminUser = z.object({ id: z.uuid(), email: z.email(), name: z.string() });
 export type AdminUser = z.infer<typeof adminUser>;
 
+export const adminUserSearchQuery = z.object({ q: z.string().trim().min(2).max(100) });
+export type AdminUserSearchQuery = z.infer<typeof adminUserSearchQuery>;
+
+export const adminUserSearch = z.object({ items: z.array(adminUser) });
+export type AdminUserSearch = z.infer<typeof adminUserSearch>;
+
 export const adminUserResponse = z.object({ user: adminUser });
 export type AdminUserResponse = z.infer<typeof adminUserResponse>;

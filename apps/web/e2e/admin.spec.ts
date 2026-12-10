@@ -112,7 +112,7 @@ test('credits a wallet once and freezes and lifts withdrawals', async ({ page, r
   await signInAs(page.request, 'secure-admin');
 
   await page.goto('/admin/users');
-  await page.getByLabel(users.emailLabel).fill(memberEmail);
+  await page.getByLabel(users.searchLabel).fill(memberEmail);
   await page.getByRole('button', { name: users.find }).click();
   await expect(page.getByRole('heading', { level: 1, name: users.detailTitle })).toBeVisible();
 

@@ -15,12 +15,16 @@ import {
   adminUserParam,
   adminUserQuery,
   adminUserResponse,
+  adminUserSearch,
+  adminUserSearchQuery,
   reasonRequest,
   userExchangeSummary,
   type AdjustmentRequest,
   type AdjustmentResponse,
   type AdminUserQuery,
   type AdminUserResponse,
+  type AdminUserSearch,
+  type AdminUserSearchQuery,
   type ReasonRequest,
   type UserExchangeSummary,
 } from '@engagement-exchange/contracts';
@@ -176,6 +180,14 @@ export class ExchangeAdminController {
       }),
       wallet: presentWallet(wallet),
     };
+  }
+
+  @Get('users/search')
+  @SerializeOptions({ schema: adminUserSearch })
+  async searchUsers(
+    @Query({ schema: adminUserSearchQuery }) query: AdminUserSearchQuery,
+  ): Promise<AdminUserSearch> {
+    return { items: [...(await this.exchange.users.search(query.q, 20))] };
   }
 
   @Get('users')

@@ -4,6 +4,7 @@ import {
   adminCampaignPage,
   adminCampaignResponse,
   adminUserResponse,
+  adminUserSearch,
   campaignResponse,
   opsResponse,
   reconcileResponse,
@@ -53,6 +54,26 @@ describe.skipIf(databaseUrl === null)('exchange administration', () => {
 
   const adjust = (body: unknown, by: User = admin) =>
     call(test.app, 'POST', '/api/admin/adjustments', { cookie: by.cookie, body });
+
+  it('finds users by part of a name or an email and treats wildcards as text', async () => {
+    const enrolled = await enableTwoFactor(test, admin);
+    const search = (q: string, by: User = enrolled) =>
+      call(test.app, 'GET', `/api/admin/users/search?q=${encodeURIComponent(q)}`, {
+        cookie: by.cookie,
+      });
+
+    const byName = parsed(adminUserSearch, await search('perform'));
+    const byEmail = parsed(adminUserSearch, await search(member.email.slice(0, 8).toUpperCase()));
+    const wildcard = parsed(adminUserSearch, await search('%_'));
+    const short = await search('p');
+    const asMember = await search('perform', member);
+
+    expect(byName.items.map((user) => user.email)).toContain(member.email);
+    expect(byEmail.items.map((user) => user.email)).toEqual([member.email]);
+    expect(wildcard.items).toEqual([]);
+    expect(short.status).toBe(400);
+    expect(asMember.status).toBe(403);
+  });
 
   it('refuses money routes to an admin without two-factor and to a member', async () => {
     const withoutTwoFactor = await call(test.app, 'GET', '/api/admin/users?email=a@example.test', {

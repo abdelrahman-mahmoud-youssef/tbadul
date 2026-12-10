@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  adminUserSearch,
   errorCode,
   userExchangeSummary,
   type UserExchangeSummary,
@@ -7,6 +8,7 @@ import {
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { Button } from '@/components/ui/button';
+import { LocaleLink } from '@/i18n/locale-link';
 import { ApiRequestError } from '@/lib/api-error';
 import { formatDateTime } from '@/lib/format';
 import { formatMoney } from '@/lib/money';
@@ -44,26 +46,30 @@ export async function AdminNotice({
   );
 }
 
-export async function UserLookup({ email, error }: { email?: string; error?: string }) {
+export async function UserLookup({ term, error }: { term?: string; error?: string }) {
   const t = await getTranslations('adminUsers');
+  const found =
+    term !== undefined && error === undefined && term.trim().length >= 2
+      ? await adminRead(adminUserSearch, `/admin/users/search?q=${encodeURIComponent(term)}`)
+      : undefined;
   return (
     <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
       <p className="text-muted-foreground">{t('lead')}</p>
       <form action={findUser} className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <div className="flex flex-1 flex-col gap-2">
-          <label htmlFor="admin-user-email" className="font-medium">
-            {t('emailLabel')}
+          <label htmlFor="admin-user-search" className="font-medium">
+            {t('searchLabel')}
           </label>
           <input
-            id="admin-user-email"
-            name="email"
-            type="email"
-            dir="ltr"
+            id="admin-user-search"
+            name="q"
             required
-            defaultValue={email}
+            minLength={2}
+            maxLength={100}
+            defaultValue={term}
             autoComplete="off"
             aria-invalid={error !== undefined}
-            className={`${fieldClass} text-start`}
+            className={fieldClass}
           />
         </div>
         <Button type="submit" size="lg">
@@ -71,6 +77,26 @@ export async function UserLookup({ email, error }: { email?: string; error?: str
         </Button>
       </form>
       <AdminNotice done={undefined} error={error} doneCopy={{}} />
+      {found?.ok === true && found.value.items.length > 0 && (
+        <ul
+          aria-label={t('resultsLabel')}
+          className="flex flex-col divide-y divide-border rounded-xl border border-border"
+        >
+          {found.value.items.map((user) => (
+            <li key={user.id}>
+              <LocaleLink
+                href={`/admin/users/${user.id}`}
+                className="flex min-h-touch flex-col justify-center px-4 py-2 hover:bg-muted"
+              >
+                <span className="font-medium">{user.name}</span>
+                <span dir="ltr" className="text-start text-sm text-muted-foreground">
+                  {user.email}
+                </span>
+              </LocaleLink>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

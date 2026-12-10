@@ -6,19 +6,19 @@ import { single, type SearchParam } from '@/lib/search-param';
 import { exchangeSession } from '@/lib/session';
 
 interface UsersPageProps {
-  readonly searchParams: Promise<{ readonly email?: SearchParam; readonly error?: SearchParam }>;
+  readonly searchParams: Promise<{ readonly q?: SearchParam; readonly error?: SearchParam }>;
 }
 
 export default async function AdminUsersPage({ searchParams }: UsersPageProps) {
   await exchangeSession();
   const [t, query] = await Promise.all([getTranslations('adminUsers'), searchParams]);
-  const email = single(query.email);
+  const term = single(query.q);
   const error = single(query.error);
   return (
     <>
       <PageHeader title={t('title')} />
       <AdminSections current="users" />
-      <UserLookup {...(email !== undefined && { email })} {...(error !== undefined && { error })} />
+      <UserLookup {...(term !== undefined && { term })} {...(error !== undefined && { error })} />
     </>
   );
 }
