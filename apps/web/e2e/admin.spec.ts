@@ -33,7 +33,7 @@ test('enrols an admin in two-factor and asks for the code at the next sign-in', 
   await expect(page.getByRole('img', { name: twoFactor.qrLabel })).toBeVisible();
   await expect(page.getByRole('link', { name: twoFactor.openApp })).toHaveAttribute(
     'href',
-    /^otpauth:\/\/totp\/Tabadul:/,
+    /^otpauth:\/\/totp\/Muftah%20Alshohra:/,
   );
   await expect(page.getByRole('button', { name: twoFactor.copySecret })).toBeVisible();
   const code = await codeFromPage(page);

@@ -21,6 +21,6 @@ export const authOptions = (db: Database) =>
     verification: { modelName: 'auth_verifications' },
     plugins: [
       admin({ defaultRole: 'user', adminRoles: ['admin'] }),
-      twoFactor({ issuer: 'Tabadul', twoFactorTable: 'auth_two_factors' }),
+      twoFactor({ issuer: 'Muftah Alshohra', twoFactorTable: 'auth_two_factors' }),
     ],
   }) satisfies BetterAuthOptions;
