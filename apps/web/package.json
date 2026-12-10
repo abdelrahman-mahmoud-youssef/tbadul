@@ -33,6 +33,7 @@
     "react-dom": "catalog:",
     "react-hook-form": "catalog:",
     "simple-icons": "catalog:",
+    "uqr": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

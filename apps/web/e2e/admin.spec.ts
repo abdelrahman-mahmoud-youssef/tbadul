@@ -30,6 +30,12 @@ test('enrols an admin in two-factor and asks for the code at the next sign-in', 
   await page.getByLabel(twoFactor.passwordLabel).fill(password);
   await page.getByRole('button', { name: twoFactor.start }).click();
   await expect(page.getByRole('heading', { name: twoFactor.backupTitle })).toBeVisible();
+  await expect(page.getByRole('img', { name: twoFactor.qrLabel })).toBeVisible();
+  await expect(page.getByRole('link', { name: twoFactor.openApp })).toHaveAttribute(
+    'href',
+    /^otpauth:\/\/totp\/Tabadul:/,
+  );
+  await expect(page.getByRole('button', { name: twoFactor.copySecret })).toBeVisible();
   const code = await codeFromPage(page);
   await page.getByLabel(twoFactor.codeLabel).fill(code);
   await page.getByRole('button', { name: twoFactor.confirm }).click();

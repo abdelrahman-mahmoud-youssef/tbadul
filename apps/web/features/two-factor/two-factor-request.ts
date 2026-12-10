@@ -19,7 +19,10 @@ export interface CodeStepCopy {
   readonly scanTitle: string;
   readonly scanBody: string;
   readonly openApp: string;
+  readonly qrLabel: string;
   readonly secretLabel: string;
+  readonly copySecret: string;
+  readonly copied: string;
   readonly backupTitle: string;
   readonly backupBody: string;
   readonly codeLabel: string;
