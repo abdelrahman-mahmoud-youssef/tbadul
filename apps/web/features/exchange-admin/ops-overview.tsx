@@ -1,6 +1,8 @@
 import { opsResponse } from '@engagement-exchange/contracts';
 import { getTranslations } from 'next-intl/server';
 import { formatDateTime, formatNumber } from '@/lib/format';
+import { buttonVariants } from '@/components/ui/button';
+import { runReconciliation } from './admin-actions';
 import { adminRead, TwoFactorRequired } from './admin-read';
 
 const card = 'flex flex-col gap-3 rounded-2xl border border-border bg-card p-5';
@@ -50,6 +52,28 @@ export async function OpsOverview() {
               ? t('invariantsOk', { date: formatDateTime(invariantRun.at) })
               : t('invariantsFailed', { date: formatDateTime(invariantRun.at) })}
         </p>
+        {invariantRun !== undefined && invariantRun.checks.length > 0 && (
+          <ul className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+            {invariantRun.checks.map((check) => (
+              <li
+                key={check.id}
+                className={`flex justify-between gap-3 ${check.violations > 0 ? 'text-destructive' : ''}`}
+              >
+                <span dir="ltr">{check.id}</span>
+                <span className="font-medium">
+                  {check.violations === 0
+                    ? t('checkPassed')
+                    : t('checkFailed', { count: formatNumber(check.violations) })}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form action={runReconciliation}>
+          <button type="submit" className={buttonVariants({ variant: 'outline' })}>
+            {t('runNow')}
+          </button>
+        </form>
       </section>
 
       <section aria-labelledby="ops-rechecks" className={card}>

@@ -4,10 +4,12 @@ import {
   adminCampaignResponse,
   campaignIdParam,
   opsResponse,
+  reconcileResponse,
   type AdminCampaignPage,
   type AdminCampaignQuery,
   type AdminCampaignResponse,
   type OpsResponse,
+  type ReconcileResponse,
   adjustmentRequest,
   adjustmentResponse,
   adminUserParam,
@@ -127,8 +129,27 @@ export class ExchangeAdminController {
       rechecks: summary.checkOutcomes,
       budgets,
       ...(summary.invariantRun !== undefined && {
-        invariantRun: { at: iso(summary.invariantRun.at), ok: summary.invariantRun.ok },
+        invariantRun: {
+          at: iso(summary.invariantRun.at),
+          ok: summary.invariantRun.ok,
+          checks: [...summary.invariantRun.checks],
+        },
       }),
+    };
+  }
+
+  @Post('ops/reconcile')
+  @HttpCode(200)
+  @RateLimited('admin-reconcile')
+  @SerializeOptions({ schema: reconcileResponse })
+  async reconcile(): Promise<ReconcileResponse> {
+    const run = await this.exchange.reconcile();
+    return {
+      invariantRun: {
+        at: iso(Date.now()),
+        ok: run.ok,
+        checks: run.checks.map(({ id, violations }) => ({ id, violations })),
+      },
     };
   }
 

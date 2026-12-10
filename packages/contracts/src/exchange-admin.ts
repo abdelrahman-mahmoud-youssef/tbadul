@@ -54,11 +54,21 @@ export const budgetUse = z.object({
 });
 export type BudgetUse = z.infer<typeof budgetUse>;
 
+export const invariantRun = z.object({
+  at: isoTime,
+  ok: z.boolean(),
+  checks: z.array(z.object({ id: z.string(), violations: z.number().int().nonnegative() })),
+});
+export type InvariantRun = z.infer<typeof invariantRun>;
+
+export const reconcileResponse = z.object({ invariantRun });
+export type ReconcileResponse = z.infer<typeof reconcileResponse>;
+
 export const opsResponse = z.object({
   queueDepth: z.number().int().nonnegative(),
   rechecks: z.record(z.string(), z.number().int().nonnegative()),
   budgets: z.array(budgetUse),
-  invariantRun: z.object({ at: isoTime, ok: z.boolean() }).optional(),
+  invariantRun: invariantRun.optional(),
   advertiserRejectionShare: z.number().min(0).max(1).optional(),
 });
 export type OpsResponse = z.infer<typeof opsResponse>;

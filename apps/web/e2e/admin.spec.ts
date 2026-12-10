@@ -51,6 +51,16 @@ test('enrols an admin in two-factor and asks for the code at the next sign-in', 
   await expect(page).toHaveURL('/home');
 });
 
+test('runs reconciliation on demand and lists every check', async ({ page }) => {
+  await signInAs(page.request, 'secure-admin');
+  await page.goto('/admin/ops');
+
+  await page.getByRole('button', { name: messages.adminOps.runNow }).click();
+
+  await expect(page).toHaveURL(/done=reconciled/);
+  await expect(page.getByText(messages.adminOps.checkPassed, { exact: true })).toHaveCount(10);
+});
+
 test('sends an admin without two-factor to enrol before money screens', async ({ page }) => {
   await signInAs(page.request, 'admin');
 

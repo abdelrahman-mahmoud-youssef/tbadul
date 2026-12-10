@@ -758,7 +758,10 @@
       "private": "قايمة مخفية",
       "not_found": "الحساب مش موجود",
       "inconclusive": "مش حاسمة"
-    }
+    },
+    "checkPassed": "سليم",
+    "checkFailed": "{count} مخالفة",
+    "runNow": "شغّل الفحص دلوقتي"
   },
   "withdrawals": {
     "title": "سحب الرصيد",

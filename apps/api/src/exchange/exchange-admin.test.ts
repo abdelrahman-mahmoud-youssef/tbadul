@@ -6,6 +6,7 @@ import {
   adminUserResponse,
   campaignResponse,
   opsResponse,
+  reconcileResponse,
   errorEnvelope,
   userExchangeSummary,
   walletResponse,
@@ -147,6 +148,13 @@ describe.skipIf(databaseUrl === null)('exchange administration', () => {
     const lifted = await call(test.app, 'POST', `/api/admin/campaigns/${created.id}/unsuspend`, {
       cookie: admin.cookie,
     });
+    const reconciled = parsed(
+      reconcileResponse,
+      await call(test.app, 'POST', '/api/admin/ops/reconcile', { cookie: admin.cookie }),
+    );
+    const reconcileAsMember = await call(test.app, 'POST', '/api/admin/ops/reconcile', {
+      cookie: member.cookie,
+    });
     const ops = parsed(
       opsResponse,
       await call(test.app, 'GET', '/api/admin/ops', { cookie: admin.cookie }),
@@ -161,6 +169,21 @@ describe.skipIf(databaseUrl === null)('exchange administration', () => {
     expect(parsed(adminCampaignResponse, lifted).campaign.state).toBe('active');
     expect(ops.queueDepth).toBeGreaterThanOrEqual(0);
     expect(ops.budgets).toEqual([]);
+    expect(reconciled.invariantRun.ok).toBe(true);
+    expect(reconciled.invariantRun.checks.map((check) => check.id)).toEqual([
+      'I-1',
+      'I-2',
+      'I-3',
+      'I-4',
+      'I-5',
+      'I-6',
+      'I-7',
+      'I-8',
+      'I-9',
+      'I-10',
+    ]);
+    expect(ops.invariantRun).toMatchObject({ ok: true, checks: reconciled.invariantRun.checks });
+    expect(reconcileAsMember.status).toBe(403);
     expect(asMember.status).toBe(403);
   });
 });

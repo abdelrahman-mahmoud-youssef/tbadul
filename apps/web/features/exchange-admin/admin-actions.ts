@@ -5,6 +5,7 @@ import {
   adminCampaignResponse,
   adminPayoutResponse,
   adminUserResponse,
+  reconcileResponse,
   userExchangeSummary,
   walletKind,
 } from '@engagement-exchange/contracts';
@@ -143,4 +144,12 @@ export async function failPayout(form: FormData): Promise<never> {
     'failed',
   );
   return go(`${payoutPath(form)}?${query}`);
+}
+
+export async function runReconciliation(): Promise<never> {
+  const query = await outcome(
+    () => serverRequest(reconcileResponse, '/admin/ops/reconcile', { method: 'POST' }),
+    'reconciled',
+  );
+  return go(`/admin/ops?${query}`);
 }

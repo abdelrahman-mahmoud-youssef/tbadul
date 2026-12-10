@@ -84,17 +84,31 @@ const startTelegramPolling = async (
   await queue.enqueue(telegramPollJob, {});
 };
 
+const reportingFailures = (queue: JobQueue, log: JobLog): JobQueue => ({
+  ...queue,
+  work: (name, handler) =>
+    queue.work(name, async (job) => {
+      try {
+        await handler(job);
+      } catch (error) {
+        log.error({ err: error, job: name }, 'job failed');
+        throw error;
+      }
+    }),
+});
+
 export const startJobs = async (
   env: Env,
   parts: JobParts,
   log: JobLog,
 ): Promise<() => Promise<void>> => {
-  const { queue, stop } = await startPgBossQueue(env.DATABASE_URL, {
+  const started = await startPgBossQueue(env.DATABASE_URL, {
     localConcurrency: env.QUEUE_LOCAL_CONCURRENCY,
     onError: (error) => {
       log.error({ err: error }, 'job queue error');
     },
   });
+  const queue = reportingFailures(started.queue, log);
   let stopped = false;
   if (parts.exchange !== undefined) await startExchangeJobs(queue, parts.exchange, log);
   if (parts.telegram !== undefined) {
@@ -102,6 +116,6 @@ export const startJobs = async (
   }
   return () => {
     stopped = true;
-    return stop();
+    return started.stop();
   };
 };
