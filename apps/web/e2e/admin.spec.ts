@@ -68,7 +68,11 @@ test('publishes a banner that a member dismisses for good, then retires it', asy
   await member.goto('/home');
   const banner = member.getByRole('complementary', { name: messages.shell.announcement.label });
   await expect(banner).toContainText(body);
+  const saved = member.waitForResponse(
+    (response) => response.request().method() === 'POST' && response.ok(),
+  );
   await banner.getByRole('button', { name: messages.shell.announcement.dismiss }).click();
+  await saved;
   await expect(banner).toHaveCount(0);
   await member.reload();
   await expect(member.getByText(body)).toHaveCount(0);

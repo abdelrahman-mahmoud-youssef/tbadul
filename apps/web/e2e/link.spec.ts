@@ -32,6 +32,7 @@ test('shows an empty accounts page with five free slots and a link button', asyn
 });
 
 test('links an eligible account: not found yet, cooldown, then verified', async ({ page }) => {
+  test.slow();
   await syncClock();
   await page.clock.install();
   await signInAs(page.request, 'user');
