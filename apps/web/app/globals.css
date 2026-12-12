@@ -118,11 +118,9 @@
 @layer components {
   .brand-mark .brand-smile {
     stroke-dasharray: 1;
-    transform-box: fill-box;
-    transform-origin: 50% 0%;
     animation:
       brand-draw 0.8s cubic-bezier(0.33, 1, 0.68, 1) both,
-      brand-grin 5s ease-in-out 1.2s infinite;
+      brand-redraw 5s ease-in-out 1.2s infinite;
   }
   .brand-mark .brand-dot {
     transform-box: fill-box;
@@ -137,15 +135,29 @@
       stroke-dashoffset: 0;
     }
   }
-  @keyframes brand-grin {
+  @keyframes brand-redraw {
     0%,
-    62%,
-    84%,
-    100% {
-      transform: scale(1, 1);
+    58% {
+      opacity: 1;
+      stroke-dashoffset: 0;
     }
-    72% {
-      transform: scale(1.1, 1.35);
+    62%,
+    63% {
+      opacity: 0;
+      stroke-dashoffset: 0;
+    }
+    63.01% {
+      opacity: 0;
+      stroke-dashoffset: 1;
+    }
+    64% {
+      opacity: 1;
+      stroke-dashoffset: 0.98;
+    }
+    80%,
+    100% {
+      opacity: 1;
+      stroke-dashoffset: 0;
     }
   }
   @keyframes brand-blink {
